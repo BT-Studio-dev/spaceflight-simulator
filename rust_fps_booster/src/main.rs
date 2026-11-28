@@ -19,7 +19,10 @@ use core::ptr::{null, null_mut};
 // ============================================================================
 
 #[no_mangle]
-pub static _fltused: i32 = 0;
+pub static _fltused: i32 = 0x9875;
+
+#[used]
+static mut WIN7_DATA_ANCHOR: u64 = 0x5749_4E37_3134_3446;
 
 global_asm!(
     ".globl __chkstk",
