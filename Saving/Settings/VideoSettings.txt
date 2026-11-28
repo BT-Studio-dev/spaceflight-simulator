@@ -1,0 +1,14 @@
+{
+  "windowMode": 0,
+  "currentResolution": {
+    "x": 800.0,
+    "y": 600.0
+  },
+  "uiScale": 1.0,
+  "uiOpacity": 1.0,
+  "verticalSync": 0,
+  "fps": 144,
+  "cameraShake": false,
+  "orbitLinesCount": 3,
+  "FXAA": false
+}

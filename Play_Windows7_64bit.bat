@@ -78,6 +78,12 @@ if not exist "%SystemRoot%\System32\ucrtbase.dll" (
     )
 )
 
+if exist "SFS_Win7_FPS_Booster.exe" (
+    echo Launching Spaceflight Simulator via Rust Windows 7 144-FPS Booster...
+    start "" "SFS_Win7_FPS_Booster.exe" %*
+    exit /b 0
+)
+
 echo Launching Spaceflight Simulator ^(Direct3D 11 Windows 7 64-bit mode^)...
-start "" "Spaceflight Simulator.exe" -force-d3d11 %*
+start "" "Spaceflight Simulator.exe" -force-d3d11 -nolog %*
 exit /b 0

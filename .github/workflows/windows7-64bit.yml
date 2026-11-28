@@ -10,13 +10,75 @@ permissions:
   contents: write
 
 jobs:
+  build-rust-win7-booster:
+    name: Build Native Rust Windows 7 x64 144-FPS Booster
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compile SFS_Win7_FPS_Booster.exe (Rust #![no_std] Win7 SP1 x64 Subsystem 6.01)
+        shell: pwsh
+        run: |
+          rustc --version
+          cargo --version
+          Push-Location rust_fps_booster
+          cargo build --release --target x86_64-pc-windows-msvc
+          Pop-Location
+          Copy-Item -Force "rust_fps_booster/target/x86_64-pc-windows-msvc/release/SFS_Win7_FPS_Booster.exe" "./SFS_Win7_FPS_Booster.exe"
+          Get-Item "./SFS_Win7_FPS_Booster.exe" | Format-List Name, Length
+
+      - name: Audit PE32+ Subsystem 6.01 & Windows 7 SP1 Imports + Live Smoke Test
+        shell: pwsh
+        run: |
+          python windows7_fix/audit_rust_booster_pe.py SFS_Win7_FPS_Booster.exe
+          ./SFS_Win7_FPS_Booster.exe --apply-only
+
+      - name: Commit compiled SFS_Win7_FPS_Booster.exe to branch if updated
+        shell: bash
+        run: |
+          git checkout -- "Spaceflight Simulator_Data/boot.config" "Spaceflight Simulator_Data/Saving/Settings/VideoSettings.txt" "Saving/Settings/VideoSettings.txt" 2>/dev/null || true
+          git add -f SFS_Win7_FPS_Booster.exe
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Build native Rust Windows 7 x64 SFS_Win7_FPS_Booster.exe [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Upload SFS_Win7_FPS_Booster.exe Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SFS_Win7_FPS_Booster_Exe
+          path: SFS_Win7_FPS_Booster.exe
+
   windows7-x64:
     name: Windows 7 SP1 x64 Patch & Complete Build (Release 'r')
+    needs: build-rust-win7-booster
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Download SFS_Win7_FPS_Booster.exe Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: SFS_Win7_FPS_Booster_Exe
+          path: .
+
+      - name: Audit SFS_Win7_FPS_Booster.exe Disassembly (Zero AVX/AVX2 or Bad Opcodes)
+        run: |
+          if objdump -d SFS_Win7_FPS_Booster.exe | grep -E "%ymm|%zmm|\\(bad\\)"; then
+            echo "ERROR: Forbidden AVX/bad instruction in SFS_Win7_FPS_Booster.exe"
+            exit 1
+          fi
+          sha256sum SFS_Win7_FPS_Booster.exe
 
       - name: Download UnityPlayer.dll (31.98 MiB) & resources.assets (37.33 MiB) from Release 'r'
         env:
@@ -26,22 +88,12 @@ jobs:
           gh release download r --dir /tmp/release_r --clobber -p "resources.assets" -p "UnityPlayer.dll"
           echo "375cdef36893885cc6b9c907398c15174303344c60e5dc3f0d278f1545b75e9a  /tmp/release_r/resources.assets" | sha256sum -c -
           echo "8f0affef8dace3a3362a2dfa8222832aad01df1a014703d532e99b5d38d839ad  /tmp/release_r/UnityPlayer.dll" | sha256sum -c -
-          NEED_COMMIT=0
-          if [ ! -f "Spaceflight Simulator_Data/resources.assets" ]; then
-            NEED_COMMIT=1
-          fi
           cp -f /tmp/release_r/resources.assets "Spaceflight Simulator_Data/resources.assets"
-          if [ "$NEED_COMMIT" = "1" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add "Spaceflight Simulator_Data/resources.assets"
-            git commit -m "Add Spaceflight Simulator_Data/resources.assets (37.3 MB) from Release 'r'"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
           cp -f /tmp/release_r/UnityPlayer.dll ./UnityPlayer.dll
 
-      - name: Validate resources.assets (Unity 6000.1.17f1 Format-22 Header)
+      - name: Validate resources.assets & Apply Low-Card FPS + Challenge Cheats Optimizations
         run: |
+          python3 windows7_fix/apply_lowcard_fps_and_cheats.py
           python3 - <<'EOF'
           import os, struct
           p = "Spaceflight Simulator_Data/resources.assets"
@@ -52,9 +104,7 @@ jobs:
           msz32, fsz64, doff64, unk64 = struct.unpack_from(">IQQQ", hdr, 20)
           u_ver = hdr[48 : hdr.find(b"\0", 48)].decode("ascii")
           print(f"resources.assets: size={sz:,} B (header fileSize={fsz64:,} B, metadata={msz32:,} B), format={ver}, unityVersion={u_ver}")
-          assert ver == 22, f"Expected format 22, got {ver}"
-          assert fsz64 == sz, f"Truncated resources.assets: header={fsz64}, actual={sz}"
-          assert u_ver == "6000.1.17f1", f"Unexpected Unity version {u_ver}"
+          assert ver == 22 and fsz64 == sz and u_ver == "6000.1.17f1"
           EOF
 
       - name: Verify pre-built audited win7fix.dll & icu.dll (Subsystem 6.1 Windows 7 x64, zero SSE/movaps)
@@ -79,9 +129,9 @@ jobs:
       - name: Verify All PE32+ Binaries & Zero Non-Win7 API-Set Imports
         run: |
           python3 - <<'EOF'
-          import glob, struct
+          import struct
 
-          def check_pe(path):
+          def check_pe(path, require_pdata=True):
               with open(path, "rb") as f:
                   b = f.read()
               pe = struct.unpack_from("<I", b, 0x3C)[0]
@@ -95,7 +145,8 @@ jobs:
                   raise RuntimeError(f"{path}: bad RVA 0x{rva:x}")
               imp_rva, _ = struct.unpack_from("<II", b, opt + 112 + 8)
               pdata_rva, pdata_sz = struct.unpack_from("<II", b, opt + 112 + 24)
-              assert pdata_rva > 0 and pdata_sz > 0, f"{path}: missing x64 .pdata Exception Directory"
+              if require_pdata:
+                  assert pdata_rva > 0 and pdata_sz > 0, f"{path}: missing x64 .pdata Exception Directory"
               for vsz, vrva, rsz, rptr in secs:
                   assert rsz > 0 and rptr > 0, f"{path}: section at RVA 0x{vrva:x} has unbacked raw data"
               if not imp_rva:
@@ -112,38 +163,51 @@ jobs:
                   off += 20
               print(f"[OK] {path} ({len(b):,} bytes)")
 
-          for fn in ["Spaceflight Simulator.exe", "UnityPlayer.dll", "UnityCrashHandler64.exe", "win7fix.dll", "icu.dll"]:
-              check_pe(fn)
+          for fn in ["SFS_Win7_FPS_Booster.exe", "Spaceflight Simulator.exe", "UnityPlayer.dll", "UnityCrashHandler64.exe", "win7fix.dll", "icu.dll"]:
+              check_pe(fn, require_pdata=(fn != "SFS_Win7_FPS_Booster.exe"))
           EOF
 
       - name: Package Patch-Only ZIP & Complete Ready-to-Play Windows 7 64-bit ZIP
         run: |
-          mkdir -p /tmp/pkg_patch/"Spaceflight Simulator_Data/Plugins/x86_64" /tmp/pkg_patch/windows7_fix
-          cp "UnityPlayer.dll" "UnityCrashHandler64.exe" "win7fix.dll" "icu.dll" \
+          mkdir -p /tmp/pkg_patch/"Spaceflight Simulator_Data/Plugins/x86_64" \
+                   /tmp/pkg_patch/"Spaceflight Simulator_Data/Managed" \
+                   /tmp/pkg_patch/"Spaceflight Simulator_Data/Saving/Settings" \
+                   /tmp/pkg_patch/"Saving/Settings" \
+                   /tmp/pkg_patch/windows7_fix
+          cp "SFS_Win7_FPS_Booster.exe" "Play_LowCard_FPS_Boost.bat" \
+             "UnityPlayer.dll" "UnityCrashHandler64.exe" "win7fix.dll" "icu.dll" \
              "Play_Windows7_64bit.bat" "Download_Release_Assets_Win7.bat" \
              "Split_25MB_For_GitHub.bat" "Restore_Split_Files.bat" "WINDOWS7_FIX.md" /tmp/pkg_patch/
           cp "icu.dll" /tmp/pkg_patch/"Spaceflight Simulator_Data/Plugins/x86_64/icu.dll"
+          cp "Spaceflight Simulator_Data/Managed/Assembly-CSharp.dll" /tmp/pkg_patch/"Spaceflight Simulator_Data/Managed/Assembly-CSharp.dll"
+          cp "Spaceflight Simulator_Data/level0" /tmp/pkg_patch/"Spaceflight Simulator_Data/level0"
+          cp "Spaceflight Simulator_Data/level3" /tmp/pkg_patch/"Spaceflight Simulator_Data/level3"
+          cp "Spaceflight Simulator_Data/boot.config" /tmp/pkg_patch/"Spaceflight Simulator_Data/boot.config"
+          cp "Spaceflight Simulator_Data/Saving/Settings/VideoSettings.txt" /tmp/pkg_patch/"Spaceflight Simulator_Data/Saving/Settings/VideoSettings.txt"
+          cp "Saving/Settings/VideoSettings.txt" /tmp/pkg_patch/"Saving/Settings/VideoSettings.txt"
           cp "windows7_fix/Apply_Win7_Patch.ps1" /tmp/pkg_patch/windows7_fix/
           (cd /tmp/pkg_patch && zip -9 -r /tmp/SFS-1.6.00.16-Windows7-x64-Patch.zip .)
 
           mkdir -p /tmp/pkg_full/"Spaceflight Simulator 1.6.00.16 (Win7 x64)"
-          rsync -a --exclude='.git' --exclude='.github' ./ "/tmp/pkg_full/Spaceflight Simulator 1.6.00.16 (Win7 x64)/"
+          rsync -a --exclude='.git' --exclude='.github' --exclude='rust_fps_booster/target' ./ "/tmp/pkg_full/Spaceflight Simulator 1.6.00.16 (Win7 x64)/"
           (cd /tmp/pkg_full && zip -6 -r /tmp/SFS-1.6.00.16-Windows7-x64-Complete.zip "Spaceflight Simulator 1.6.00.16 (Win7 x64)")
-          ls -lh /tmp/SFS-1.6.00.16-Windows7-x64-*.zip
+          ls -lh SFS_Win7_FPS_Booster.exe /tmp/SFS-1.6.00.16-Windows7-x64-*.zip
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: SFS-1.6.00.16-Windows7-x64
           path: |
+            SFS_Win7_FPS_Booster.exe
             /tmp/SFS-1.6.00.16-Windows7-x64-Patch.zip
             /tmp/SFS-1.6.00.16-Windows7-x64-Complete.zip
 
-      - name: Attach Windows 7 64-bit Patch & Complete ZIPs to Release 'r'
+      - name: Attach Rust Booster & Windows 7 64-bit ZIPs to Release 'r'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload r \
+            SFS_Win7_FPS_Booster.exe \
             /tmp/SFS-1.6.00.16-Windows7-x64-Patch.zip \
             /tmp/SFS-1.6.00.16-Windows7-x64-Complete.zip \
             --clobber
