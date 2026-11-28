@@ -1,6 +1,6 @@
-# Spaceflight Simulator `v1.6.00.16` — Windows 7 SP1 (64-bit) & 144-FPS Low-Card Edition
+# Spaceflight Simulator `v1.6.00.16` — Windows 7 / 10 / 11 (64-bit / x64) Old-to-New GPU & 144-FPS Edition
 
-Complete portable **64-bit Windows** build of **Spaceflight Simulator `v1.6.00.16`** (`Unity 6000.1.17f1`) engineered to run natively on **Windows 7 SP1 x64 (`Build 7601`)** as well as Windows 8.1 / 10 / 11, including a `#![no_std]` **Rust 144-FPS Low-Card / Non-Aero Booster** (`SFS_Win7_FPS_Booster.exe`) and unlocked **Challenge Mode `Cheats`**.
+Complete portable **64-bit (`x64`) Windows** build of **Spaceflight Simulator `v1.6.00.16`** (`Unity 6000.1.17f1`) engineered for **Windows 7 SP1, Windows 10, and Windows 11 (`64-bit / x64`)** across **old/low-end GPUs (including WARP & Non-Aero) through modern high-VRAM GPUs**, featuring **1:1 mouse & card-click precision**, **zero-blur crisp UI cards**, a `#![no_std]` **Rust 144-FPS Auto-Tiering Booster** (`SFS_Win7_FPS_Booster.exe`), and unlocked **Challenge Mode `Cheats`**.
 
 ---
 
@@ -8,57 +8,65 @@ Complete portable **64-bit Windows** build of **Spaceflight Simulator `v1.6.00.1
 
 | Release Package | Platform | Description |
 | :--- | :---: | :--- |
-| **[`SFS-1.6.00.16-Windows7-x64-Complete.zip`](https://github.com/BT-Studio-dev/spaceflight-simulator/releases/download/r/SFS-1.6.00.16-Windows7-x64-Complete.zip)** | Windows 7 SP1 / 8.1 / 10 / 11 (x64) | Ready-to-play standalone build with `SFS_Win7_FPS_Booster.exe`, patched `UnityPlayer.dll`, `win7fix.dll`, `icu.dll`, low-card CPU/GPU optimizations, and Challenge Mode `Cheats` enabled. |
+| **[`SFS-1.6.00.16-Windows7-x64-Complete.zip`](https://github.com/BT-Studio-dev/spaceflight-simulator/releases/download/r/SFS-1.6.00.16-Windows7-x64-Complete.zip)** | Windows 7 SP1 / 8.1 / 10 / 11 (`64-bit / x64`) | Ready-to-play standalone x64 build with `SFS_Win7_FPS_Booster.exe`, hybrid Win 7/10/11 `win7fix.dll`, `icu.dll`, blur-free batched UI cards, 1:1 mouse & card/part click fixes, old-to-new GPU auto-tiering, and Challenge Mode `Cheats`. |
 
 ---
 
-## Quick Start
+## Quick Start (Windows 7 / 10 / 11 64-bit)
 
 1. Download and extract **[`SFS-1.6.00.16-Windows7-x64-Complete.zip`](https://github.com/BT-Studio-dev/spaceflight-simulator/releases/download/r/SFS-1.6.00.16-Windows7-x64-Complete.zip)**.
-2. *(Fresh Windows 7 SP1 systems)* Ensure **[Visual C++ 2015–2022 Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe)** and **Windows 7 Update KB2999226** (Universal CRT `ucrtbase.dll`) are installed.
+2. *(Fresh Windows 7 SP1 installs only)* Ensure **[Visual C++ 2015–2022 Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe)** and **Windows 7 Update KB2999226** (Universal CRT `ucrtbase.dll`) are installed. *(Already built into Windows 10 & Windows 11 x64.)*
 3. Launch the game:
-   - **Recommended (Low-End GPU / Non-Aero Theme / 144 FPS):** Run **`SFS_Win7_FPS_Booster.exe`**
-   - **Direct Launch:** Run **`Spaceflight Simulator.exe`**
+   - **Recommended (Auto-Tiers Old-to-New GPUs + 0.5 ms 144-FPS Timer):** Run **`SFS_Win7_FPS_Booster.exe`**
+   - **Direct Launch (Borderless 1:1 Native Resolution):** Run **`Spaceflight Simulator.exe`**
 
 ---
 
 ## Key Features & Fixes
 
-### 1. Native Rust Windows 7 144-FPS Booster (`SFS_Win7_FPS_Booster.exe`)
-Built from [`rust_fps_booster/`](rust_fps_booster/) in `#![no_std]` + `#![no_main]` Rust targeting `x86_64-pc-windows-msvc` (`Subsystem 6.01`, pure `KERNEL32` / `USER32` / `WINMM` imports, zero CRT or Win8+ API-set dependencies, zero AVX instructions):
-- **Windows 7 `0.5 ms` Kernel Timer Unlock (`144 FPS`):** Unity 6 calls Windows 8+ `CreateWaitableTimerExW(..., CREATE_WAITABLE_TIMER_HIGH_RESOLUTION)`, which fails on Windows 7 and falls back to `15.625 ms` (`~64 Hz`) sleeps. `SFS_Win7_FPS_Booster.exe` holds `NtSetTimerResolution(5000, 1, ...)` + `timeBeginPeriod(1)` active while the game runs for smooth **144 FPS** frame pacing.
-- **DWM Aero Glass & DXGI Hardware/WARP Auto-Tuning:**
-  - **Software / WARP CPU Renderer (No DX10/11 GPU):** Automatically selects `640x480` Windowed, `job-worker-count=1`, and `-force-gfx-direct` to eliminate `88–100%` CPU thread contention.
-  - **Windows 7 Non-Aero / Basic Theme on Hardware GPU:** Automatically selects `800x600` Exclusive Fullscreen (`windowMode: 0`) to bypass unaccelerated GDI desktop blits.
-  - **Hardware DX11 GPU (`>= 1 GB` VRAM + Aero ON):** Runs native desktop resolution at `144 FPS` (`VSync: Off`, `FXAA: Off`).
-- **Command-Line Presets:**
+### 1. Crisp Blur-Free UI Cards (`TranslucentImage` / `ProgressiveBlur` Optimization)
+- **Camera Multi-Pass Blur Disabled:** Disables `TranslucentImageSource.OnRenderImage` (`ProgressiveBlur` multi-pass downsample/upsample `RenderTexture` blits), keeping the rocket & build grid razor-sharp behind pause/modal dialogs and eliminating heavy fillrate stalls on low-end and integrated GPUs.
+- **Batched Crisp Dark-Navy UI Cards:** Switches all `150+` `TranslucentImage` UI cards, category buttons, and modal backdrops from `_BlurTex` sampling to single-draw-call batched `UI/Default` rendering with clean dark-navy contrast (no washed-out white blur halos and zero `List<UIVertex>` mesh-rebuild GC allocations).
+
+### 2. 1:1 Mouse Precision & All Card / Part Click Fixes
+- **Exact DPI & Client-Rect Alignment (Win 7 / 10 / 11 x64):**
+  - `win7fix.dll` dynamically forwards `AdjustWindowRectExForDpi` to native `USER32.dll` on **Windows 10 / 11** (`PerMonitorV2`) and calls physical-pixel `AdjustWindowRectEx` directly on **Windows 7 SP1** (fixing `125%` / `150%` DPI frame scaling mismatches).
+  - `SFS_Win7_FPS_Booster.exe` enables Per-Monitor V2 / System DPI awareness before querying display metrics, using **Borderless 1:1 Native** (`windowMode: 1`) by default and clamping windowed dimensions inside the desktop work area so mouse X/Y coordinates always match visual UI & rocket parts 1:1.
+- **Zero Dropped Card, Category, or Part Clicks:**
+  - Raises `SFS.Input.InputManager.TouchEnd` click timeout (`0.35 s` $\rightarrow$ `2.50 s`) and `HasMoved` jitter tolerance (`0.6%` $\rightarrow$ `1.5%`) so low-FPS hitches or deliberate mouse clicks never silently drop card or button clicks.
+  - Lowers `PickGridUI` part-pull distance (`25 px` $\rightarrow$ `10 px`), tightens vertical scroll lock (`0.95` $\rightarrow$ `0.985`), and widens `Part_Utility.RaycastParts` edge tolerance (`0.10` $\rightarrow$ `0.25`) so dragging narrow parts (e.g. `Redstone Atlas` tanks/adapters) from the part list and clicking thin parts on the Build Grid works effortlessly.
+
+### 3. Old-to-New GPU Auto-Tiering & Rust Booster (`SFS_Win7_FPS_Booster.exe`)
+Built from [`rust_fps_booster/`](rust_fps_booster/) in `#![no_std]` + `#![no_main]` Rust (`Subsystem 6.01`, zero CRT or Win8+ static imports, zero AVX instructions):
+- **4 Automatic Hardware Tiers:**
+  - **Tier 0 — CPU WARP / Software Fallback:** `800x600` DPI-aligned Windowed, `-force-gfx-direct`, `job-worker-count=1`, `60 FPS`.
+  - **Tier 1 — Legacy / Low-VRAM DX10–11 GPUs:** Borderless 1:1 Native (or Exclusive Fullscreen on Win7 Non-Aero to bypass GDI desktop blits), `gfx-threading-mode=1`, `1–2` job workers, `144 FPS`.
+  - **Tier 2 — Mid-Range & Modern Integrated GPUs (Intel HD/UHD/Iris Xe, AMD Radeon/Ryzen iGPU):** Recognizes shared + dedicated GPU memory, Borderless 1:1 Native, `2–4` job workers, `144 FPS`.
+  - **Tier 3 — Modern Discrete GPUs (`>= 2 GB` VRAM, GTX/RTX/RX/Arc):** Automatically selects the high-performance discrete adapter on hybrid/Optimus systems (`-force-device-index`), native D3D11 multi-threaded rendering (`gfx-threading-mode=2`), `2–6` job workers, and native `dxgi.dll!CreateDXGIFactory2` Flip-Model / `144 FPS+`.
+- **0.5 ms High-Resolution Kernel Timer:** Holds `NtSetTimerResolution(5000, 1, ...)` + `timeBeginPeriod(1)` active while the game runs for smooth **144 FPS** pacing on Windows 7, 10, and 11.
+- **Optional CLI Overrides:**
   ```bat
   SFS_Win7_FPS_Booster.exe --ultra-low    :: Force 640x480
   SFS_Win7_FPS_Booster.exe --low          :: Force 800x600
   SFS_Win7_FPS_Booster.exe --med          :: Force 1024x768
   SFS_Win7_FPS_Booster.exe --native       :: Force native desktop resolution
-  SFS_Win7_FPS_Booster.exe --windowed     :: Force windowed mode
+  SFS_Win7_FPS_Booster.exe --windowed     :: Force DPI-aligned windowed mode
   SFS_Win7_FPS_Booster.exe --fullscreen   :: Force exclusive fullscreen
   SFS_Win7_FPS_Booster.exe --apply-only   :: Write configs without launching
   ```
 
-### 2. Windows 7 SP1 x64 Engine Compatibility (`windows7_fix/`)
-- **Fixes `0xc0000005` (`ntdll!ApiSetResolveToHost`) Startup Crash:** Redirects Windows 8/10 virtual API-set imports (`api-ms-win-core-synch-l1-2-0.dll`, `api-ms-win-core-winrt-l1-1-0.dll`, `api-ms-win-core-winrt-string-l1-1-0.dll`) in `UnityPlayer.dll` and `UnityCrashHandler64.exe` to **`win7fix.dll`**.
-- **`win7fix.dll` (`Subsystem 6.1`, SSE-free general-register x64 build):** Implements `WaitOnAddress` / `WakeByAddressSingle` / `WakeByAddressAll` via Windows 7 `SRWLOCK` + `CONDITION_VARIABLE`, WinRT `Ro*` + `HSTRING` shims, `CreateDXGIFactory2` $\rightarrow$ `dxgi.dll!CreateDXGIFactory1` / `CreateDXGIFactory` fallback, DPI helpers, and `SetThreadDescription`.
-- **`icu.dll` (`Subsystem 6.1`):** Supplies `u_errorName` and `ucal_getTimeZoneIDForWindowsID` so Firebase x64 plugins initialize cleanly on Windows 7 without Windows 10's system `icu.dll`.
-
-### 3. Gameplay & Low-Card Optimizations
-- **Challenge Mode `Cheats` Unlocked:** Enables `WorldMode.AllowsCheats` across `Sandbox`, `Career`, and `Challenge` modes and unlocks the `Cheats` toggle in the Create World menu (`level0` & `Assembly-CSharp.dll`).
-- **Zero-Overhead FXAA Off & Custom Low Resolutions:** Disables the `FXAA` camera component when `FXAA` is turned off (stopping per-frame offscreen `RenderTexture` blits) and preserves custom low-card resolutions (`640x480`, `800x600`) in `VideoSettingsPC.Apply`.
-- **`-91.6%` Redundant Background Star Objects:** Reduces active `Star(Clone)` GameObjects from `1,276` to `107` in `level0` and `level3`, lowering idle CPU transform overhead.
+### 4. Hybrid Windows 7 / 10 / 11 x64 Engine Runtime & Gameplay Tweaks
+- **Hybrid `win7fix.dll` (`Subsystem 6.1`, SSE-free x64 build):** Dynamically delegates to native `kernelbase.dll`, `user32.dll`, `dxgi.dll`, `d3d11.dll`, and `combase.dll` APIs on **Windows 10 / 11 x64**, while providing rock-solid `SRWLOCK` + `CONDITION_VARIABLE` `WaitOnAddress` futexes, DXGI 1.1/1.0 fallback, and WinRT `Ro*` + `HSTRING` shims on **Windows 7 SP1 x64**.
+- **`icu.dll` (`Subsystem 6.1`):** Supplies `u_errorName` and `ucal_getTimeZoneIDForWindowsID` for Firebase x64 plugins on Windows 7.
+- **Challenge Mode `Cheats` & Scene Optimizations:** Unlocks `Cheats` in **Challenge** mode (`WorldMode.AllowsCheats` + Create World UI toggle), disables `FXAA` camera post-processing when off, and trims redundant background `Star(Clone)` objects by `91.6%` in `level0` and `level3`.
 
 ---
 
 ## Repository Layout
 
-- `SFS_Win7_FPS_Booster.exe` — Compiled native Rust Windows 7 x64 144-FPS booster & launcher
-- `Spaceflight Simulator.exe` / `UnityPlayer.dll` / `Spaceflight Simulator_Data/` — Windows 7 x64-patched game runtime & optimized data
-- `win7fix.dll` / `icu.dll` — Audited Windows 7 SP1 x64 compatibility shim DLLs
+- `SFS_Win7_FPS_Booster.exe` — Compiled native Rust Win 7 / 10 / 11 (x64) old-to-new GPU 144-FPS booster & launcher
+- `Spaceflight Simulator.exe` / `UnityPlayer.dll` / `Spaceflight Simulator_Data/` — Patched x64 game runtime & optimized data
+- `win7fix.dll` / `icu.dll` — Audited hybrid Win 7 / 10 / 11 x64 compatibility runtime DLLs
 - `rust_fps_booster/` — Rust `#![no_std]` source crate for `SFS_Win7_FPS_Booster.exe`
-- `windows7_fix/` — C shim sources (`win7fix.c`, `icu_win7.c`) and deterministic PE/asset patch scripts
-- `.github/workflows/windows7-64bit.yml` — Automated CI build, PE/opcode audit, and GitHub Release publisher
+- `windows7_fix/` — Hybrid C runtime sources (`win7fix.c`, `icu_win7.c`) and deterministic PE/IL/asset patch scripts
+- `.github/workflows/windows7-64bit.yml` — Automated CI build, PE/opcode audit, and GitHub Release `r` publisher

@@ -175,7 +175,7 @@ jobs:
           name: SFS-1.6.00.16-Windows7-x64
           path: /tmp/SFS-1.6.00.16-Windows7-x64-Complete.zip
 
-      - name: Publish Complete Windows 7 64-bit ZIP & Update Release 'r' Notes
+      - name: Publish Complete Windows 7/10/11 64-bit ZIP & Update Release 'r' Notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -185,12 +185,14 @@ jobs:
           ZIP_SHA=$(sha256sum /tmp/SFS-1.6.00.16-Windows7-x64-Complete.zip | awk '{print $1}')
           BOOST_BYTES=$(stat -c '%s' SFS_Win7_FPS_Booster.exe)
           BOOST_SHA=$(sha256sum SFS_Win7_FPS_Booster.exe | awk '{print $1}')
+          W7FIX_BYTES=$(stat -c '%s' win7fix.dll)
           W7FIX_SHA=$(sha256sum win7fix.dll | awk '{print $1}')
+          ICU_BYTES=$(stat -c '%s' icu.dll)
           ICU_SHA=$(sha256sum icu.dll | awk '{print $1}')
           cat <<EOF > /tmp/release_notes.md
-          ## Spaceflight Simulator \`v1.6.00.16\` — Windows 7 SP1 (64-bit) & 144-FPS Low-Card Build
+          ## Spaceflight Simulator \`v1.6.00.16\` — Windows 7 / 10 / 11 (64-bit / x64) Old-to-New GPU & 144-FPS Edition
 
-          Complete standalone **Windows 7 SP1 / 8.1 / 10 / 11 (64-bit)** build (\`Unity 6000.1.17f1\`) with the native **Rust 144-FPS Low-Card / Non-Aero Booster (\`SFS_Win7_FPS_Booster.exe\`)**, Windows 7 SP1 x64 compatibility shims (\`win7fix.dll\`, \`icu.dll\`, patched \`UnityPlayer.dll\`), and **Challenge Mode \`Cheats\`** unlocked.
+          Complete standalone **Windows 7 SP1 / 8.1 / 10 / 11 (\`64-bit / x64\`)** build (\`Unity 6000.1.17f1\`) featuring **crisp blur-free batched UI cards**, **1:1 mouse & card/part click precision**, **Old-to-New GPU auto-tiering** (\`SFS_Win7_FPS_Booster.exe\`), hybrid Win 7/10/11 runtime shims (\`win7fix.dll\`, \`icu.dll\`, \`UnityPlayer.dll\`), and **Challenge Mode \`Cheats\`** unlocked.
 
           ---
 
@@ -198,30 +200,31 @@ jobs:
 
           | Asset | Size | Description |
           | :--- | :---: | :--- |
-          | **[SFS-1.6.00.16-Windows7-x64-Complete.zip](https://github.com/BT-Studio-dev/spaceflight-simulator/releases/download/r/SFS-1.6.00.16-Windows7-x64-Complete.zip)** | **${ZIP_MIB} MiB** | Ready-to-play portable x64 build with \`SFS_Win7_FPS_Booster.exe\`, Windows-7-patched \`UnityPlayer.dll\`, \`win7fix.dll\`, \`icu.dll\`, low-card CPU/GPU optimizations, and Challenge Mode \`Cheats\` enabled. |
+          | **[SFS-1.6.00.16-Windows7-x64-Complete.zip](https://github.com/BT-Studio-dev/spaceflight-simulator/releases/download/r/SFS-1.6.00.16-Windows7-x64-Complete.zip)** | **${ZIP_MIB} MiB** | Ready-to-play portable x64 build for Windows 7 SP1, Windows 10, and Windows 11 (\`64-bit\`) with \`SFS_Win7_FPS_Booster.exe\`, hybrid \`win7fix.dll\`, \`icu.dll\`, blur-free UI cards, 1:1 mouse & card-click fixes, and Challenge Mode \`Cheats\`. |
 
           ---
 
-          ### Quick Start on Windows 7 SP1 (64-bit)
+          ### Quick Start (Windows 7 / 10 / 11 64-bit)
 
           1. Download and extract **\`SFS-1.6.00.16-Windows7-x64-Complete.zip\`**.
-          2. Ensure **[Visual C++ 2015–2022 Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe)** and **Windows 7 Update KB2999226** (Universal CRT \`ucrtbase.dll\`) are installed.
-          3. Run **\`SFS_Win7_FPS_Booster.exe\`** *(recommended for 144 FPS, low-end GPUs, WARP CPU fallback, and Non-Aero Windows 7 themes)* — or launch **\`Spaceflight Simulator.exe\`** directly.
+          2. *(Fresh Windows 7 SP1 installs only)* Ensure **[Visual C++ 2015–2022 Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe)** and **Windows 7 Update KB2999226** (Universal CRT \`ucrtbase.dll\`) are installed. *(Built into Windows 10 & Windows 11 x64.)*
+          3. Run **\`SFS_Win7_FPS_Booster.exe\`** *(recommended: auto-tiers old-to-new GPUs + unlocks 0.5 ms 144-FPS kernel timer)* — or launch **\`Spaceflight Simulator.exe\`** directly *(Borderless 1:1 Native)*.
              - Optional presets: \`SFS_Win7_FPS_Booster.exe --ultra-low\` (\`640x480\`), \`--low\` (\`800x600\`), \`--med\` (\`1024x768\`), \`--native\`, \`--windowed\`, \`--fullscreen\`.
 
           ---
 
           ### What's Included & Fixed
 
-          - **Native Rust Windows 7 144-FPS Booster (\`SFS_Win7_FPS_Booster.exe\`, \`Subsystem 6.01\`):**
-            - Unlocks \`0.5 ms\` kernel timer precision (\`NtSetTimerResolution\` + \`timeBeginPeriod(1)\`) so Unity 6 reaches **144 FPS** on Windows 7 instead of capping on \`15.625 ms\` ticks.
-            - Auto-detects DWM Aero Glass (\`DwmIsCompositionEnabled\`) and DXGI/D3D11 Hardware vs WARP adapters: applies \`640x480\` + \`-force-gfx-direct\` + \`job-worker-count=1\` on CPU WARP to eliminate \`88–100%\` CPU contention, and \`800x600\` Exclusive Fullscreen when Aero Glass is disabled on hardware GPUs.
-          - **Windows 7 SP1 x64 Engine Compatibility (\`win7fix.dll\` + \`icu.dll\` + \`UnityPlayer.dll\`):**
-            - Resolves the \`0xc0000005\` (\`ntdll!ApiSetResolveToHost\`) startup crash by redirecting Win8+ API-sets to \`win7fix.dll\` (\`WaitOnAddress\` / \`WakeByAddress*\`, WinRT \`Ro*\` + \`HSTRING\`, \`CreateDXGIFactory2\` $\rightarrow$ DXGI 1.0/1.1 fallback, DPI & thread helpers) compiled SSE-free for full stack-alignment safety on Windows 7.
-            - Provides \`icu.dll\` (\`u_errorName\`, \`ucal_getTimeZoneIDForWindowsID\`) for Firebase x64 plugins and maintains full Intel Core 2 Duo (\`SSE2\`, zero \`AVX\`) CPU compatibility.
-          - **Challenge Mode \`Cheats\` & Low-Card Optimizations:**
-            - Unlocks \`Cheats\` in **Challenge** mode (\`WorldMode.AllowsCheats\` + Create World UI toggle).
-            - Disables the \`FXAA\` camera component when \`FXAA\` is off, allows custom low resolutions (\`640x480\`, \`800x600\`), and cuts redundant background \`Star(Clone)\` GameObjects by \`91.6%\` in \`level0\` and \`level3\`.
+          - **Crisp Blur-Free UI Cards (\`TranslucentImage\` / \`ProgressiveBlur\` Disabled):**
+            - Disables camera multi-pass \`TranslucentImageSource.OnRenderImage\` (\`ProgressiveBlur\` \`RenderTexture\` blits) so rockets stay sharp behind pause/modal dialogs and low-end GPUs avoid fillrate stalls.
+            - Switches all \`150+\` \`TranslucentImage\` UI cards & modal backdrops to single-draw-call batched \`UI/Default\` dark-navy styling with zero white blur smear and zero \`List<UIVertex>\` GC rebuilds.
+          - **1:1 Mouse & All Card / Part Click Fixes:**
+            - Aligns Per-Monitor V2 & System DPI client rectangles across **Windows 7, 10, and 11 (x64)** (\`win7fix.dll\` native \`AdjustWindowRectExForDpi\` forwarding on Win10/11 + physical \`AdjustWindowRectEx\` on Win7 + Borderless 1:1 Native default).
+            - Raises \`InputManager.TouchEnd\` click timeout (\`0.35 s\` $\rightarrow$ \`2.50 s\`) and \`HasMoved\` jitter tolerance (\`0.6%\` $\rightarrow$ \`1.5%\`), lowers \`PickGridUI\` part-pull threshold (\`25 px\` $\rightarrow$ \`10 px\`), and widens thin-part click tolerance on the Build Grid so no card, button, or rocket part click is dropped.
+          - **Old-to-New GPU Auto-Tiering & Rust Booster (\`SFS_Win7_FPS_Booster.exe\`, \`Subsystem 6.01\`):**
+            - Automatically classifies **Tier 0 (CPU WARP)**, **Tier 1 (Legacy Low-VRAM DX10–11)**, **Tier 2 (Mid-Range / Intel UHD / Iris Xe / Ryzen iGPU)**, and **Tier 3 (Modern Discrete GTX/RTX/RX)**, selecting discrete GPUs on hybrid systems and holding \`0.5 ms\` kernel timer precision for smooth **144 FPS**.
+          - **Hybrid Windows 7 / 10 / 11 x64 Runtime & Challenge Mode \`Cheats\`:**
+            - \`win7fix.dll\` delegates to native \`kernelbase\`/\`user32\`/\`dxgi\`/\`combase\` exports on Windows 10/11 (including \`CreateDXGIFactory2\` Flip-Model) and provides SSE-free \`WaitOnAddress\` + DXGI 1.1/1.0 fallbacks on Windows 7 SP1 x64; \`Cheats\` unlocked in Challenge mode.
 
           ---
 
@@ -231,10 +234,10 @@ jobs:
           | :--- | ---: | :--- |
           | \`SFS-1.6.00.16-Windows7-x64-Complete.zip\` | \`${ZIP_BYTES}\` | \`${ZIP_SHA}\` |
           | \`SFS_Win7_FPS_Booster.exe\` *(inside ZIP)* | \`${BOOST_BYTES}\` | \`${BOOST_SHA}\` |
-          | \`win7fix.dll\` *(inside ZIP)* | \`25088\` | \`${W7FIX_SHA}\` |
-          | \`icu.dll\` *(inside ZIP)* | \`7168\` | \`${ICU_SHA}\` |
+          | \`win7fix.dll\` *(inside ZIP)* | \`${W7FIX_BYTES}\` | \`${W7FIX_SHA}\` |
+          | \`icu.dll\` *(inside ZIP)* | \`${ICU_BYTES}\` | \`${ICU_SHA}\` |
           EOF
           sed -i 's/^          //' /tmp/release_notes.md
           gh release edit r \
-            --title "Spaceflight Simulator v1.6.00.16 — Windows 7 SP1 (64-bit) & 144-FPS Low-Card Build" \
+            --title "Spaceflight Simulator v1.6.00.16 — Windows 7 / 10 / 11 (64-bit / x64) Old-to-New GPU & 144-FPS Build" \
             --notes-file /tmp/release_notes.md

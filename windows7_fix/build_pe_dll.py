@@ -29,6 +29,7 @@ WIN7FIX_IMPORTS = {
         "HeapAlloc",
         "HeapFree",
         "CompareStringOrdinal",
+        "GetModuleHandleW",
         "LoadLibraryW",
         "GetProcAddress",
         "DisableThreadLibraryCalls",

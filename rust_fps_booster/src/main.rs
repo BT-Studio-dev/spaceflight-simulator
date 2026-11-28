@@ -2,12 +2,13 @@
 #![no_main]
 
 //! SFS_Win7_FPS_Booster.exe
-//! Native Windows 7 SP1 x64 (#![no_std] Win32) Low-Card / Non-Aero 144-FPS Booster & Launcher
+//! Native Windows 7 / 10 / 11 (64-bit / x64) Old-to-New GPU Auto-Tiering & 144-FPS Booster
 //! for Spaceflight Simulator 1.6.00.16 (Unity 6000.1.17f1).
 //!
-//! Zero Windows 8/10 API dependencies: links strictly against stock Windows 7 SP1 x64
-//! KERNEL32.dll, USER32.dll, GDI32.dll, and WINMM.dll (Subsystem 6.01), dynamically probing
-//! dwmapi.dll, dxgi.dll, d3d11.dll, and ntdll.dll at runtime.
+//! Built with #![no_std] + #![no_main] targeting Subsystem 6.01 (Windows 7 SP1 x64 minimum)
+//! while dynamically unlocking Per-Monitor V2 DPI awareness, OS version detection, DXGI 1.1+
+//! discrete GPU selection, 1:1 mouse coordinate alignment, and old-to-new GPU tier tuning
+//! across Windows 7 SP1, Windows 8.1, Windows 10, and Windows 11 (x64).
 
 use core::arch::{asm, global_asm};
 use core::ffi::c_void;
@@ -117,7 +118,7 @@ fn panic(_info: &core::panic::PanicInfo) -> ! {
 }
 
 // ============================================================================
-// Win32 / DXGI / D3D11 FFI Declarations (Windows 7 SP1 x64)
+// Win32 / DXGI / D3D11 FFI Declarations (Windows 7 SP1 x64 Base Imports)
 // ============================================================================
 
 type Handle = *mut c_void;
@@ -137,6 +138,8 @@ const HIGH_PRIORITY_CLASS: Dword = 0x0000_0080;
 
 const SM_CXSCREEN: i32 = 0;
 const SM_CYSCREEN: i32 = 1;
+const SM_CXFULLSCREEN: i32 = 16;
+const SM_CYFULLSCREEN: i32 = 17;
 
 const D3D_DRIVER_TYPE_UNKNOWN: u32 = 0;
 const D3D11_SDK_VERSION: u32 = 7;
@@ -157,6 +160,17 @@ const IID_IDXGI_FACTORY: Guid = Guid {
     data3: 0x44ae,
     data4: [0xb2, 0x1a, 0xc9, 0xae, 0x32, 0x1a, 0xe3, 0x69],
 };
+
+#[repr(C)]
+struct OsVersionInfoW {
+    dw_os_version_info_size: u32,
+    dw_major_version: u32,
+    dw_minor_version: u32,
+    dw_build_number: u32,
+    dw_platform_id: u32,
+    sz_csd_version: [u16; 128],
+}
+const _: [(); 276] = [(); size_of::<OsVersionInfoW>()];
 
 #[repr(C)]
 struct SystemInfo {
@@ -281,6 +295,10 @@ extern "system" {
 }
 
 type PfnDwmIsCompositionEnabled = unsafe extern "system" fn(pf_enabled: *mut Bool) -> Hresult;
+type PfnRtlGetVersion = unsafe extern "system" fn(lp_version: *mut OsVersionInfoW) -> i32;
+type PfnSetProcessDpiAwarenessContext = unsafe extern "system" fn(value: *mut c_void) -> Bool;
+type PfnSetProcessDpiAwareness = unsafe extern "system" fn(value: u32) -> Hresult;
+type PfnSetProcessDpiAware = unsafe extern "system" fn() -> Bool;
 type PfnNtSetTimerResolution = unsafe extern "system" fn(
     desired_resolution: u32,
     set_resolution: u8,
@@ -454,14 +472,139 @@ fn write_all_ascii(path: &str, content: &[u8]) -> bool {
 }
 
 // ============================================================================
-// GPU & Windows 7 Theme / DWM Probing
+// OS Version, Per-Monitor V2 DPI Awareness & Old-to-New GPU Probing
 // ============================================================================
+
+struct OsInfo {
+    major: u32,
+    minor: u32,
+    build: u32,
+}
+
+impl OsInfo {
+    fn is_win7(&self) -> bool {
+        self.major == 6 && self.minor <= 1
+    }
+
+    fn label(&self) -> &'static str {
+        if self.major >= 10 && self.build >= 22000 {
+            "Windows 11 x64"
+        } else if self.major >= 10 {
+            "Windows 10 x64"
+        } else if self.major == 6 && self.minor >= 2 {
+            "Windows 8/8.1 x64"
+        } else {
+            "Windows 7 SP1 x64"
+        }
+    }
+}
+
+unsafe fn enable_physical_dpi_awareness() {
+    // Enable Per-Monitor V2 DPI awareness on Win10/11, Per-Monitor on Win8.1,
+    // or System DPI awareness on Win7 BEFORE querying GetSystemMetrics so screen
+    // dimensions match Spaceflight Simulator.exe's <dpiAware>True/PM</dpiAware> 1:1.
+    let mut w_u32 = [0u16; 32];
+    let h_u32 = LoadLibraryW(encode_wide("user32.dll", &mut w_u32).as_ptr());
+    if !h_u32.is_null() {
+        let p_ctx = GetProcAddress(h_u32, b"SetProcessDpiAwarenessContext\0".as_ptr());
+        if !p_ctx.is_null() {
+            let set_ctx: PfnSetProcessDpiAwarenessContext = core::mem::transmute(p_ctx);
+            // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4
+            if set_ctx((-4isize) as *mut c_void) != 0 {
+                return;
+            }
+        }
+    }
+
+    let mut w_shcore = [0u16; 32];
+    let h_shcore = LoadLibraryW(encode_wide("shcore.dll", &mut w_shcore).as_ptr());
+    if !h_shcore.is_null() {
+        let p_sh = GetProcAddress(h_shcore, b"SetProcessDpiAwareness\0".as_ptr());
+        if !p_sh.is_null() {
+            let set_sh: PfnSetProcessDpiAwareness = core::mem::transmute(p_sh);
+            // PROCESS_PER_MONITOR_DPI_AWARE = 2
+            if set_sh(2) >= 0 {
+                return;
+            }
+        }
+    }
+
+    if !h_u32.is_null() {
+        let p_v1 = GetProcAddress(h_u32, b"SetProcessDPIAware\0".as_ptr());
+        if !p_v1.is_null() {
+            let set_v1: PfnSetProcessDpiAware = core::mem::transmute(p_v1);
+            let _ = set_v1();
+        }
+    }
+}
+
+unsafe fn detect_os_version() -> OsInfo {
+    let mut w_ntdll = [0u16; 32];
+    let h_ntdll = LoadLibraryW(encode_wide("ntdll.dll", &mut w_ntdll).as_ptr());
+    if !h_ntdll.is_null() {
+        let p = GetProcAddress(h_ntdll, b"RtlGetVersion\0".as_ptr());
+        if !p.is_null() {
+            let rtl_get_ver: PfnRtlGetVersion = core::mem::transmute(p);
+            let mut ovi: OsVersionInfoW = zeroed();
+            ovi.dw_os_version_info_size = size_of::<OsVersionInfoW>() as u32;
+            if rtl_get_ver(&mut ovi) == 0 && ovi.dw_major_version > 0 {
+                return OsInfo {
+                    major: ovi.dw_major_version,
+                    minor: ovi.dw_minor_version,
+                    build: ovi.dw_build_number,
+                };
+            }
+        }
+    }
+    OsInfo {
+        major: 6,
+        minor: 1,
+        build: 7601,
+    }
+}
+
+#[derive(Copy, Clone, PartialEq, Eq)]
+enum GpuTier {
+    Tier0SoftwareWarp,
+    Tier1LegacyLowCard,
+    Tier2MidOrIntegrated,
+    Tier3ModernDiscrete,
+}
+
+impl GpuTier {
+    fn label(self) -> &'static str {
+        match self {
+            GpuTier::Tier0SoftwareWarp => "Tier 0 (CPU WARP / Software Fallback)",
+            GpuTier::Tier1LegacyLowCard => "Tier 1 (Legacy / Low-VRAM DX10-11 GPU)",
+            GpuTier::Tier2MidOrIntegrated => "Tier 2 (Mid-Range / Modern Integrated DX11 GPU)",
+            GpuTier::Tier3ModernDiscrete => "Tier 3 (Modern High-VRAM Discrete DX11+ GPU)",
+        }
+    }
+}
 
 struct GpuProbe {
     has_hw_d3d11: bool,
     best_gpu_index: u32,
-    best_vram_mb: u64,
+    best_dedicated_mb: u64,
+    best_shared_mb: u64,
     best_feature_level: u32,
+    best_score: u64,
+}
+
+impl GpuProbe {
+    fn tier(&self) -> GpuTier {
+        if !self.has_hw_d3d11 {
+            GpuTier::Tier0SoftwareWarp
+        } else if self.best_feature_level < 0xB000
+            || (self.best_dedicated_mb < 512 && self.best_shared_mb < 1536)
+        {
+            GpuTier::Tier1LegacyLowCard
+        } else if self.best_dedicated_mb < 2048 {
+            GpuTier::Tier2MidOrIntegrated
+        } else {
+            GpuTier::Tier3ModernDiscrete
+        }
+    }
 }
 
 unsafe fn com_release(obj: *mut c_void) {
@@ -473,7 +616,11 @@ unsafe fn com_release(obj: *mut c_void) {
     }
 }
 
-unsafe fn detect_aero_glass() -> bool {
+unsafe fn detect_aero_glass(os: &OsInfo) -> bool {
+    // Windows 8 / 10 / 11 always run hardware-accelerated DWM composition
+    if !os.is_win7() {
+        return true;
+    }
     let mut wbuf = [0u16; 32];
     let w = encode_wide("dwmapi.dll", &mut wbuf);
     let h_dwm = LoadLibraryW(w.as_ptr());
@@ -497,8 +644,10 @@ unsafe fn probe_gpus() -> GpuProbe {
     let mut result = GpuProbe {
         has_hw_d3d11: false,
         best_gpu_index: 0,
-        best_vram_mb: 0,
+        best_dedicated_mb: 0,
+        best_shared_mb: 0,
         best_feature_level: 0,
+        best_score: 0,
     };
 
     let mut w_dxgi = [0u16; 32];
@@ -532,7 +681,7 @@ unsafe fn probe_gpus() -> GpuProbe {
     let enum_adapters: unsafe extern "system" fn(*mut c_void, u32, *mut *mut c_void) -> Hresult =
         core::mem::transmute(*factory_vtbl.add(7));
 
-    let fl_list: [u32; 4] = [0xB000, 0xA100, 0xA000, 0x9300];
+    let fl_list: [u32; 5] = [0xB100, 0xB000, 0xA100, 0xA000, 0x9300];
     let mut idx = 0u32;
     while idx < 8 {
         let mut adapter: *mut c_void = null_mut();
@@ -547,9 +696,10 @@ unsafe fn probe_gpus() -> GpuProbe {
 
         let mut desc: DxgiAdapterDesc = zeroed();
         let _ = get_desc(adapter, &mut desc);
-        let vram_mb = (desc.dedicated_video_memory as u64) / (1024 * 1024);
+        let ded_mb = (desc.dedicated_video_memory as u64) / (1024 * 1024);
+        let shr_mb = (desc.shared_system_memory as u64) / (1024 * 1024);
 
-        // Ignore Microsoft Basic Render Driver (VendorId 0x1414, DeviceId 0x008C) as hardware GPU
+        // Ignore Microsoft Basic Render Driver (0x1414:0x008C) as hardware GPU
         let is_ms_basic = desc.vendor_id == 0x1414 && desc.device_id == 0x008C;
 
         let mut dev: *mut c_void = null_mut();
@@ -568,21 +718,40 @@ unsafe fn probe_gpus() -> GpuProbe {
                 null_mut(),
             )
         } else {
+            // Retry without 11_1 (0xB100) on unpatched Win7 SP1 without KB2670838
             -1
+        };
+        let hr = if hr < 0 && !is_ms_basic {
+            d3d11_create_device(
+                adapter,
+                D3D_DRIVER_TYPE_UNKNOWN,
+                null_mut(),
+                0,
+                fl_list[1..].as_ptr(),
+                (fl_list.len() - 1) as u32,
+                D3D11_SDK_VERSION,
+                &mut dev,
+                &mut chosen_fl,
+                null_mut(),
+            )
+        } else {
+            hr
         };
         if !dev.is_null() {
             com_release(dev);
         }
 
-        let mut line_buf = [0u8; 320];
+        let mut line_buf = [0u8; 360];
         let mut w = BufWriter::new(&mut line_buf);
         w.push_str("  [GPU ");
         w.push_u64(idx as u64);
         w.push_str("] ");
         w.push_utf16_ascii(&desc.description);
         w.push_str(" | VRAM: ");
-        w.push_u64(vram_mb);
-        w.push_str(" MB | ID: ");
+        w.push_u64(ded_mb);
+        w.push_str(" MB (+");
+        w.push_u64(shr_mb);
+        w.push_str(" MB shared) | ID: ");
         w.push_hex32(desc.vendor_id, 4);
         w.push_str(":");
         w.push_hex32(desc.device_id, 4);
@@ -593,11 +762,17 @@ unsafe fn probe_gpus() -> GpuProbe {
             w.push_str(".");
             w.push_u64(((chosen_fl >> 8) & 0xF) as u64);
             w.push_str("\r\n");
-            if !result.has_hw_d3d11 || vram_mb > result.best_vram_mb {
+
+            // Prefer higher FeatureLevel + discrete dedicated VRAM on Optimus/hybrid PCs
+            let discrete_bonus = if ded_mb >= 512 { 100_000u64 } else { 0u64 };
+            let score = ((chosen_fl as u64) << 20) + discrete_bonus + (ded_mb * 4) + (shr_mb / 4);
+            if !result.has_hw_d3d11 || score > result.best_score {
                 result.has_hw_d3d11 = true;
                 result.best_gpu_index = idx;
-                result.best_vram_mb = vram_mb;
+                result.best_dedicated_mb = ded_mb;
+                result.best_shared_mb = shr_mb;
                 result.best_feature_level = chosen_fl;
+                result.best_score = score;
             }
         } else {
             w.push_str(" | Software/VGA (No HW DX11)\r\n");
@@ -695,23 +870,24 @@ static mut MODULE_DIR_BUF: [u16; 520] = [0x002E; 520];
 static mut CMDLINE_LAUNCH_BUF: [u16; 520] = [0x0020; 520];
 
 unsafe fn set_working_dir_to_exe() {
-    let len = GetModuleFileNameW(null_mut(), core::ptr::addr_of_mut!(MODULE_DIR_BUF[0]), 512) as usize;
+    let dir_ptr = core::ptr::addr_of_mut!(MODULE_DIR_BUF[0]);
+    let len = GetModuleFileNameW(null_mut(), dir_ptr, 512) as usize;
     if len == 0 || len >= 512 {
         return;
     }
     let mut slash = len;
     while slash > 0 {
         slash -= 1;
-        let ch = MODULE_DIR_BUF[slash];
+        let ch = *dir_ptr.add(slash);
         if ch == b'\\' as u16 || ch == b'/' as u16 {
-            MODULE_DIR_BUF[slash] = 0;
-            let _ = SetCurrentDirectoryW(core::ptr::addr_of!(MODULE_DIR_BUF[0]));
+            *dir_ptr.add(slash) = 0;
+            let _ = SetCurrentDirectoryW(dir_ptr);
             break;
         }
     }
 }
 
-unsafe fn enable_win7_submillisecond_timer() -> u32 {
+unsafe fn enable_submillisecond_timer() -> u32 {
     let _ = timeBeginPeriod(1);
     let mut w_ntdll = [0u16; 32];
     let h_ntdll = LoadLibraryW(encode_wide("ntdll.dll", &mut w_ntdll).as_ptr());
@@ -728,17 +904,31 @@ unsafe fn enable_win7_submillisecond_timer() -> u32 {
     10_000
 }
 
+fn clamp_u32(v: u32, lo: u32, hi: u32) -> u32 {
+    if v < lo {
+        lo
+    } else if v > hi {
+        hi
+    } else {
+        v
+    }
+}
+
 #[no_mangle]
 pub unsafe extern "system" fn mainCRTStartup() -> ! {
+    // Must be first so GetSystemMetrics returns physical 1:1 pixels on 125%/150%/200% DPI screens!
+    enable_physical_dpi_awareness();
+
     print_str("========================================================================\r\n");
-    print_str("  Spaceflight Simulator 1.6.00.16 - Windows 7 x64 144-FPS Booster (Rust)\r\n");
-    print_str("  Low-Card / Non-Aero Classic Theme & CPU Reduction Engine\r\n");
+    print_str("  Spaceflight Simulator 1.6.00.16 - Win 7 / 10 / 11 (x64) 144-FPS Booster\r\n");
+    print_str("  Old-to-New GPU Auto-Tiering, Blur-Free UI & 1:1 Mouse Precision Engine\r\n");
     print_str("========================================================================\r\n");
 
     set_working_dir_to_exe();
     let opts = parse_cli();
+    let os = detect_os_version();
 
-    // 1. Query CPU cores, screen resolution, and Windows 7 Aero Glass state
+    // 1. Query CPU cores, physical screen dimensions, work area, and DWM state
     let mut sys_info: SystemInfo = zeroed();
     GetSystemInfo(&mut sys_info);
     let cpu_cores = if sys_info.number_of_processors == 0 {
@@ -753,30 +943,51 @@ pub unsafe extern "system" fn mainCRTStartup() -> ! {
     };
     let desk_h = {
         let h = GetSystemMetrics(SM_CYSCREEN);
-        if h >= 480 { h as u32 } else { 1024 }
+        if h >= 480 { h as u32 } else { 720 }
+    };
+    let work_w = {
+        let w = GetSystemMetrics(SM_CXFULLSCREEN);
+        if w >= 640 { w as u32 } else { desk_w }
+    };
+    let work_h = {
+        let h = GetSystemMetrics(SM_CYFULLSCREEN);
+        if h >= 480 { h as u32 } else { desk_h.saturating_sub(64) }
     };
 
-    let aero_on = detect_aero_glass();
+    let aero_on = detect_aero_glass(&os);
     {
-        let mut msg = [0u8; 256];
+        let mut msg = [0u8; 320];
         let mut w = BufWriter::new(&mut msg);
-        w.push_str("  [System] CPU Logical Cores: ");
+        w.push_str("  [OS] ");
+        w.push_str(os.label());
+        w.push_str(" (Build ");
+        w.push_u64(os.build as u64);
+        w.push_str(") | CPU Cores: ");
         w.push_u64(cpu_cores as u64);
-        w.push_str(" | Desktop: ");
+        w.push_str(" | Physical Display: ");
         w.push_u64(desk_w as u64);
         w.push_str("x");
         w.push_u64(desk_h as u64);
-        w.push_str(" | Aero Glass: ");
+        w.push_str(" | DWM: ");
         if aero_on {
             w.push_str("ON\r\n");
         } else {
-            w.push_str("OFF (Non-Aero / Basic Theme Mode)\r\n");
+            w.push_str("OFF (Win7 Non-Aero)\r\n");
         }
         print_bytes(w.as_bytes());
     }
 
-    // 2. Probe all DXGI / D3D11 adapters
+    // 2. Probe all DXGI / D3D11 adapters and classify Old-to-New GPU tier
     let gpu = probe_gpus();
+    let tier = gpu.tier();
+    {
+        let mut tmsg = [0u8; 192];
+        let mut tw = BufWriter::new(&mut tmsg);
+        tw.push_str("  [Tier] Selected Profile: ");
+        tw.push_str(tier.label());
+        tw.push_str("\r\n");
+        print_bytes(tw.as_bytes());
+    }
 
     // 3. Ensure icu.dll plugin copy exists if present in root
     if file_exists_ascii("icu.dll")
@@ -797,57 +1008,87 @@ pub unsafe extern "system" fn mainCRTStartup() -> ! {
         );
     }
 
-    // 4. Select optimal resolution, window mode, and worker thread count
-    let chosen_preset = match opts.preset {
-        Preset::Auto => {
-            if !gpu.has_hw_d3d11 {
-                // Microsoft WARP CPU software renderer: 640x480 cuts pixel count by 4.27x vs 1280x1024!
-                Preset::UltraLow640
-            } else if gpu.best_vram_mb < 1024 || !aero_on {
-                // Low-VRAM GPU or Windows 7 Non-Aero theme: 800x600 Exclusive Fullscreen bypasses GDI blit!
-                Preset::Low800
-            } else {
-                Preset::Native144
-            }
-        }
-        other => other,
-    };
-
-    let (res_w, res_h) = match chosen_preset {
-        Preset::UltraLow640 => (640u32, 480u32),
-        Preset::Low800 => (800u32, 600u32),
-        Preset::Med1024 => (1024u32, 768u32),
-        Preset::Native144 | Preset::Auto => (desk_w, desk_h),
-    };
-
-    // Exclusive Fullscreen (0) bypasses slow non-Aero GDI windowed scanout when DWM Aero is OFF
-    // on a hardware GPU; when Aero is ON or WARP software renderer is active, Windowed (3) is fastest/safest.
+    // 4. Select optimal window mode, 1:1 mouse-accurate resolution, and thread counts
+    //    Unity FullScreenMode:
+    //      0 = ExclusiveFullScreen (bypasses GDI blit on Win7 Non-Aero hardware GPUs)
+    //      1 = FullScreenWindow / Borderless (exact 1:1 desktop pixels, DXGI Flip on Win7 Aero & Win10/11)
+    //      3 = Windowed (clamped inside work_w x work_h so OS never shrinks client rect vs SwapChain!)
     let window_mode: u32 = if opts.force_windowed {
         3
     } else if opts.force_fullscreen {
         0
-    } else if gpu.has_hw_d3d11 && !aero_on {
-        0
     } else {
-        3
+        match opts.preset {
+            Preset::UltraLow640 | Preset::Low800 | Preset::Med1024 => {
+                if gpu.has_hw_d3d11 && !aero_on {
+                    0
+                } else {
+                    3
+                }
+            }
+            Preset::Auto | Preset::Native144 => match tier {
+                GpuTier::Tier0SoftwareWarp => 3,
+                GpuTier::Tier1LegacyLowCard | GpuTier::Tier2MidOrIntegrated | GpuTier::Tier3ModernDiscrete => {
+                    if !aero_on && os.is_win7() {
+                        0
+                    } else {
+                        1
+                    }
+                }
+            },
+        }
     };
 
-    let worker_threads: u32 = if !gpu.has_hw_d3d11 {
-        // Leave CPU cores free for WARP's own rasterizer threads to stop 88-100% CPU contention!
-        1
-    } else if cpu_cores <= 2 {
-        1
-    } else if cpu_cores <= 4 {
-        2
-    } else {
-        3
+    let (mut res_w, mut res_h) = match opts.preset {
+        Preset::UltraLow640 => (640u32, 480u32),
+        Preset::Low800 => (800u32, 600u32),
+        Preset::Med1024 => (1024u32, 768u32),
+        Preset::Native144 => (desk_w, desk_h),
+        Preset::Auto => match tier {
+            GpuTier::Tier0SoftwareWarp => (800u32, 600u32),
+            GpuTier::Tier1LegacyLowCard
+            | GpuTier::Tier2MidOrIntegrated
+            | GpuTier::Tier3ModernDiscrete => (desk_w, desk_h),
+        },
     };
 
-    // 5. Write optimized boot.config
+    // If running Windowed (mode 3), guarantee the client area + window frame fit inside the
+    // desktop work area so Windows never clamps the HWND height and offsets mouse Y coordinates!
+    if window_mode == 3 {
+        let max_win_w = work_w.saturating_sub(32);
+        let max_win_h = work_h.saturating_sub(48);
+        if res_w > max_win_w || res_h > max_win_h {
+            res_w = ((desk_w * 4) / 5) & !7;
+            res_h = ((desk_h * 4) / 5) & !7;
+            if res_w > max_win_w {
+                res_w = max_win_w & !7;
+            }
+            if res_h > max_win_h {
+                res_h = max_win_h & !7;
+            }
+            if res_w < 640 {
+                res_w = 640;
+            }
+            if res_h < 480 {
+                res_h = 480;
+            }
+        }
+    }
+
+    let (gfx_threading_mode, worker_threads, target_fps): (u32, u32, u32) = match tier {
+        GpuTier::Tier0SoftwareWarp => (1, 1, 60),
+        GpuTier::Tier1LegacyLowCard => (1, clamp_u32(cpu_cores.saturating_sub(1), 1, 2), 144),
+        GpuTier::Tier2MidOrIntegrated => (1, clamp_u32(cpu_cores.saturating_sub(1), 2, 4), 144),
+        GpuTier::Tier3ModernDiscrete => (2, clamp_u32(cpu_cores.saturating_sub(1), 2, 6), 144),
+    };
+
+    // 5. Write tier-tuned boot.config
     if file_exists_ascii("Spaceflight Simulator_Data") {
         let mut bcfg = [0u8; 256];
         let mut bw = BufWriter::new(&mut bcfg);
-        bw.push_str("gfx-threading-mode=6\njob-worker-count=");
+        bw.push_str("gfx-threading-mode=");
+        bw.push_u64(gfx_threading_mode as u64);
+        bw.push_str("\njob-worker-count=");
         bw.push_u64(worker_threads as u64);
         bw.push_str(
             "\nwait-for-native-debugger=0\nhdr-display-enabled=0\ngc-max-time-slice=2\nbuild-guid=15e71209ebc24fae81f5b785020f0314\n",
@@ -855,7 +1096,7 @@ pub unsafe extern "system" fn mainCRTStartup() -> ! {
         let _ = write_all_ascii("Spaceflight Simulator_Data\\boot.config", bw.as_bytes());
     }
 
-    // 6. Write optimized VideoSettings.txt (FXAA Off, VSync Off, 144 FPS target)
+    // 6. Write optimized VideoSettings.txt (1:1 mouse resolution, FXAA Off, VSync Off)
     {
         let mut vs = [0u8; 384];
         let mut vw = BufWriter::new(&mut vs);
@@ -866,7 +1107,11 @@ pub unsafe extern "system" fn mainCRTStartup() -> ! {
         vw.push_str(".0,\r\n    \"y\": ");
         vw.push_u64(res_h as u64);
         vw.push_str(
-            ".0\r\n  },\r\n  \"uiScale\": 0.92,\r\n  \"uiOpacity\": 1.0,\r\n  \"verticalSync\": 0,\r\n  \"fps\": 144,\r\n  \"cameraShake\": false,\r\n  \"orbitLinesCount\": 3,\r\n  \"FXAA\": false\r\n}\r\n",
+            ".0\r\n  },\r\n  \"uiScale\": 1.0,\r\n  \"uiOpacity\": 1.0,\r\n  \"verticalSync\": 0,\r\n  \"fps\": ",
+        );
+        vw.push_u64(target_fps as u64);
+        vw.push_str(
+            ",\r\n  \"cameraShake\": false,\r\n  \"orbitLinesCount\": 3,\r\n  \"FXAA\": false\r\n}\r\n",
         );
 
         if file_exists_ascii("Spaceflight Simulator_Data") {
@@ -883,18 +1128,20 @@ pub unsafe extern "system" fn mainCRTStartup() -> ! {
     }
 
     {
-        let mut summary = [0u8; 320];
+        let mut summary = [0u8; 360];
         let mut sw = BufWriter::new(&mut summary);
-        sw.push_str("  [Boost] Applied Resolution: ");
+        sw.push_str("  [Boost] Applied ");
         sw.push_u64(res_w as u64);
         sw.push_str("x");
         sw.push_u64(res_h as u64);
-        sw.push_str(if window_mode == 0 {
-            " (Exclusive Fullscreen)"
-        } else {
-            " (Fast Windowed)"
+        sw.push_str(match window_mode {
+            0 => " (Exclusive Fullscreen)",
+            1 => " (Borderless 1:1 Native)",
+            _ => " (DPI-Aligned Windowed)",
         });
-        sw.push_str(" | FXAA: OFF | VSync: OFF | Target: 144 FPS | JobWorkers: ");
+        sw.push_str(" | Blur: OFF | FXAA: OFF | Target: ");
+        sw.push_u64(target_fps as u64);
+        sw.push_str(" FPS | Workers: ");
         sw.push_u64(worker_threads as u64);
         sw.push_str("\r\n");
         print_bytes(sw.as_bytes());
@@ -910,12 +1157,12 @@ pub unsafe extern "system" fn mainCRTStartup() -> ! {
         ExitProcess(2);
     }
 
-    // 7. Enable 0.5 ms Windows 7 Kernel High-Resolution Timer for 144 FPS pacing
-    let timer_100ns = enable_win7_submillisecond_timer();
+    // 7. Enable 0.5 ms Kernel High-Resolution Timer for smooth 144 FPS pacing
+    let timer_100ns = enable_submillisecond_timer();
     {
         let mut tmsg = [0u8; 160];
         let mut tw = BufWriter::new(&mut tmsg);
-        tw.push_str("  [Timer] Windows 7 Kernel Timer Boost active: ");
+        tw.push_str("  [Timer] High-Resolution Kernel Timer active: ");
         tw.push_u64((timer_100ns / 1000) as u64);
         tw.push_str(".");
         tw.push_u64(((timer_100ns % 1000) / 100) as u64);
@@ -924,7 +1171,7 @@ pub unsafe extern "system" fn mainCRTStartup() -> ! {
     }
 
     // 8. Build launch command line for Spaceflight Simulator.exe
-    let mut cmd_ascii = [0u8; 384];
+    let mut cmd_ascii = [0u8; 420];
     let mut cw = BufWriter::new(&mut cmd_ascii);
     cw.push_str("\"Spaceflight Simulator.exe\" -force-d3d11");
     if !opts.enable_log {
@@ -938,27 +1185,29 @@ pub unsafe extern "system" fn mainCRTStartup() -> ! {
     }
     if window_mode == 0 {
         cw.push_str(" -window-mode exclusive");
+    } else if window_mode == 1 {
+        cw.push_str(" -window-mode borderless");
     }
     cw.push_str(" -screen-width ");
     cw.push_u64(res_w as u64);
     cw.push_str(" -screen-height ");
     cw.push_u64(res_h as u64);
     cw.push_str(" -screen-fullscreen ");
-    cw.push_u64(if window_mode == 0 { 1 } else { 0 });
+    cw.push_u64(if window_mode == 3 { 0 } else { 1 });
 
     let cmd_str = core::str::from_utf8_unchecked(cw.as_bytes());
     print_str("  [Launch] ");
     print_str(cmd_str);
     print_str("\r\n");
 
-    // Copy UTF-16 command line into mutable buffer for CreateProcessW
     let cmd_bytes = cw.as_bytes();
+    let launch_ptr = core::ptr::addr_of_mut!(CMDLINE_LAUNCH_BUF[0]);
     let mut idx = 0usize;
     while idx < cmd_bytes.len() && idx < 518 {
-        CMDLINE_LAUNCH_BUF[idx] = cmd_bytes[idx] as u16;
+        *launch_ptr.add(idx) = cmd_bytes[idx] as u16;
         idx += 1;
     }
-    CMDLINE_LAUNCH_BUF[idx] = 0;
+    *launch_ptr.add(idx) = 0;
 
     let mut exe_w = [0u16; 64];
     let exe_ptr = encode_wide("Spaceflight Simulator.exe", &mut exe_w).as_ptr();
@@ -967,7 +1216,6 @@ pub unsafe extern "system" fn mainCRTStartup() -> ! {
     si.cb = size_of::<StartupInfoW>() as u32;
     let mut pi: ProcessInformation = zeroed();
 
-    // Boost launcher slightly first, then launch game and hold timer resolution until game exits
     let _ = SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
 
     let created = CreateProcessW(
@@ -989,7 +1237,6 @@ pub unsafe extern "system" fn mainCRTStartup() -> ! {
         ExitProcess(3);
     }
 
-    // Elevate game priority safely without starving OS threads on dual-core CPUs
     let game_prio = if cpu_cores >= 4 && gpu.has_hw_d3d11 {
         HIGH_PRIORITY_CLASS
     } else {
