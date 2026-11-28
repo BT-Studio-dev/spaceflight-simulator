@@ -220,11 +220,19 @@ def patch_scene_stars_and_cheats(path: str, is_level0: bool = False) -> None:
         assert cid == 225 and bsz == 24
         b[o + 16 : o + 24] = bytes.fromhex("0000803f01010000")
 
-        # 3. Set MoveModule time=1.0 & targetTime=1.0 on Cheats Toggle Button (pathID 6091)
+        # 3. Set MoveModule time.localValue=1.0d (+48..+56) & targetTime.localValue=1.0d (+72..+80)
+        #    on Cheats Toggle Button (pathID 6091), matching Allow Quicksaves MoveModule (pathID 6093).
+        #    NOTE: +32 and +56 are variableName string lengths (must remain 0x00000000)!
         cid, o, bsz = objs[6091]
         assert cid == 114 and bsz == 740
-        b[o + 32 : o + 36] = bytes.fromhex("0000803f")
-        b[o + 56 : o + 60] = bytes.fromhex("0000803f")
+        assert struct.unpack_from("<I", b, o + 32)[0] == 0, "Expected time.variableName len == 0"
+        assert struct.unpack_from("<I", b, o + 56)[0] == 0, "Expected targetTime.variableName len == 0"
+        b[o + 48 : o + 56] = struct.pack("<d", 1.0)
+        b[o + 72 : o + 80] = struct.pack("<d", 1.0)
+
+        # Cross-check against sibling Allow Quicksaves MoveModule (pathID 6093)
+        _, o_ref, _ = objs[6093]
+        assert b[o + 32 : o + 88] == b[o_ref + 32 : o_ref + 88], "MoveModule 6091 header mismatch vs 6093"
 
     assert len(b) == orig_len
     with open(path, "wb") as f:
@@ -238,11 +246,11 @@ def patch_scene_stars_and_cheats(path: str, is_level0: bool = False) -> None:
 def write_lowcard_configs(root: str) -> None:
     boot_cfg = os.path.join(root, "Spaceflight Simulator_Data", "boot.config")
     boot_text = (
-        "gfx-threading-mode=1\n"
+        "gfx-threading-mode=6\n"
         "job-worker-count=2\n"
         "wait-for-native-debugger=0\n"
         "hdr-display-enabled=0\n"
-        "gc-max-time-slice=1\n"
+        "gc-max-time-slice=2\n"
         "build-guid=15e71209ebc24fae81f5b785020f0314\n"
     )
     with open(boot_cfg, "w", encoding="ascii", newline="\n") as f:
@@ -256,12 +264,12 @@ def write_lowcard_configs(root: str) -> None:
         vs_path = os.path.join(settings_dir, "VideoSettings.txt")
         vs_json = (
             "{\n"
-            '  "windowMode": 0,\n'
+            '  "windowMode": 3,\n'
             '  "currentResolution": {\n'
             '    "x": 800.0,\n'
             '    "y": 600.0\n'
             "  },\n"
-            '  "uiScale": 1.0,\n'
+            '  "uiScale": 0.95,\n'
             '  "uiOpacity": 1.0,\n'
             '  "verticalSync": 0,\n'
             '  "fps": 144,\n'

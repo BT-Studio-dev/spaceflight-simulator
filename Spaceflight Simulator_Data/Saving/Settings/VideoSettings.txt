@@ -1,10 +1,10 @@
 {
-  "windowMode": 0,
+  "windowMode": 3,
   "currentResolution": {
     "x": 800.0,
     "y": 600.0
   },
-  "uiScale": 1.0,
+  "uiScale": 0.95,
   "uiOpacity": 1.0,
   "verticalSync": 0,
   "fps": 144,

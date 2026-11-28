@@ -139,7 +139,6 @@ const SM_CXSCREEN: i32 = 0;
 const SM_CYSCREEN: i32 = 1;
 
 const D3D_DRIVER_TYPE_UNKNOWN: u32 = 0;
-const D3D11_CREATE_DEVICE_BGRA_SUPPORT: u32 = 0x20;
 const D3D11_SDK_VERSION: u32 = 7;
 
 #[repr(C)]
@@ -533,7 +532,7 @@ unsafe fn probe_gpus() -> GpuProbe {
     let enum_adapters: unsafe extern "system" fn(*mut c_void, u32, *mut *mut c_void) -> Hresult =
         core::mem::transmute(*factory_vtbl.add(7));
 
-    let fl_list: [u32; 3] = [0xB000, 0xA100, 0xA000];
+    let fl_list: [u32; 4] = [0xB000, 0xA100, 0xA000, 0x9300];
     let mut idx = 0u32;
     while idx < 8 {
         let mut adapter: *mut c_void = null_mut();
@@ -560,7 +559,7 @@ unsafe fn probe_gpus() -> GpuProbe {
                 adapter,
                 D3D_DRIVER_TYPE_UNKNOWN,
                 null_mut(),
-                D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                0,
                 fl_list.as_ptr(),
                 fl_list.len() as u32,
                 D3D11_SDK_VERSION,
@@ -821,13 +820,13 @@ pub unsafe extern "system" fn mainCRTStartup() -> ! {
         Preset::Native144 | Preset::Auto => (desk_w, desk_h),
     };
 
-    // Exclusive Fullscreen (0) bypasses slow non-Aero GDI windowed scanout on hardware GPUs;
-    // on WARP software renderer, Windowed (3) at 640x480 avoids stretching/mode-switch issues unless --fullscreen.
+    // Exclusive Fullscreen (0) bypasses slow non-Aero GDI windowed scanout when DWM Aero is OFF
+    // on a hardware GPU; when Aero is ON or WARP software renderer is active, Windowed (3) is fastest/safest.
     let window_mode: u32 = if opts.force_windowed {
         3
     } else if opts.force_fullscreen {
         0
-    } else if gpu.has_hw_d3d11 {
+    } else if gpu.has_hw_d3d11 && !aero_on {
         0
     } else {
         3
@@ -848,10 +847,10 @@ pub unsafe extern "system" fn mainCRTStartup() -> ! {
     if file_exists_ascii("Spaceflight Simulator_Data") {
         let mut bcfg = [0u8; 256];
         let mut bw = BufWriter::new(&mut bcfg);
-        bw.push_str("gfx-threading-mode=1\njob-worker-count=");
+        bw.push_str("gfx-threading-mode=6\njob-worker-count=");
         bw.push_u64(worker_threads as u64);
         bw.push_str(
-            "\nwait-for-native-debugger=0\nhdr-display-enabled=0\ngc-max-time-slice=1\nbuild-guid=15e71209ebc24fae81f5b785020f0314\n",
+            "\nwait-for-native-debugger=0\nhdr-display-enabled=0\ngc-max-time-slice=2\nbuild-guid=15e71209ebc24fae81f5b785020f0314\n",
         );
         let _ = write_all_ascii("Spaceflight Simulator_Data\\boot.config", bw.as_bytes());
     }
@@ -932,11 +931,10 @@ pub unsafe extern "system" fn mainCRTStartup() -> ! {
         cw.push_str(" -nolog");
     }
     if gpu.has_hw_d3d11 {
-        cw.push_str(" -gpu ");
+        cw.push_str(" -force-device-index ");
         cw.push_u64(gpu.best_gpu_index as u64);
-        if gpu.best_vram_mb < 1024 || gpu.best_feature_level <= 0xA000 {
-            cw.push_str(" -force-feature-level-10-0");
-        }
+    } else {
+        cw.push_str(" -force-gfx-direct");
     }
     if window_mode == 0 {
         cw.push_str(" -window-mode exclusive");
