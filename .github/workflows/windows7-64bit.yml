@@ -56,7 +56,7 @@ jobs:
           path: SFS_Win7_FPS_Booster.exe
 
   windows7-x64:
-    name: Windows 7 SP1 x64 Patch & Complete Build (Release 'r')
+    name: Windows 7 SP1 x64 Complete Build (Release 'r')
     needs: build-rust-win7-booster
     runs-on: ubuntu-latest
 
@@ -80,19 +80,9 @@ jobs:
           fi
           sha256sum SFS_Win7_FPS_Booster.exe
 
-      - name: Download UnityPlayer.dll (31.98 MiB) & resources.assets (37.33 MiB) from Release 'r'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          mkdir -p /tmp/release_r
-          gh release download r --dir /tmp/release_r --clobber -p "resources.assets" -p "UnityPlayer.dll"
-          echo "375cdef36893885cc6b9c907398c15174303344c60e5dc3f0d278f1545b75e9a  /tmp/release_r/resources.assets" | sha256sum -c -
-          echo "8f0affef8dace3a3362a2dfa8222832aad01df1a014703d532e99b5d38d839ad  /tmp/release_r/UnityPlayer.dll" | sha256sum -c -
-          cp -f /tmp/release_r/resources.assets "Spaceflight Simulator_Data/resources.assets"
-          cp -f /tmp/release_r/UnityPlayer.dll ./UnityPlayer.dll
-
       - name: Validate resources.assets & Apply Low-Card FPS + Challenge Cheats Optimizations
         run: |
+          echo "375cdef36893885cc6b9c907398c15174303344c60e5dc3f0d278f1545b75e9a  Spaceflight Simulator_Data/resources.assets" | sha256sum -c -
           python3 windows7_fix/apply_lowcard_fps_and_cheats.py
           python3 - <<'EOF'
           import os, struct
@@ -118,7 +108,7 @@ jobs:
           done
           sha256sum win7fix.dll icu.dll "Spaceflight Simulator_Data/Plugins/x86_64/icu.dll"
 
-      - name: Patch Release 'r' UnityPlayer.dll & UnityCrashHandler64.exe for Windows 7 x64
+      - name: Ensure UnityPlayer.dll & UnityCrashHandler64.exe are Patched for Windows 7 x64
         run: |
           python3 windows7_fix/patch_pe_win7.py \
             --unity-in UnityPlayer.dll \
@@ -167,47 +157,26 @@ jobs:
               check_pe(fn, require_pdata=True)
           EOF
 
-      - name: Package Patch-Only ZIP & Complete Ready-to-Play Windows 7 64-bit ZIP
+      - name: Package Clean Complete Ready-to-Play Windows 7 64-bit ZIP
         run: |
-          mkdir -p /tmp/pkg_patch/"Spaceflight Simulator_Data/Plugins/x86_64" \
-                   /tmp/pkg_patch/"Spaceflight Simulator_Data/Managed" \
-                   /tmp/pkg_patch/"Spaceflight Simulator_Data/Saving/Settings" \
-                   /tmp/pkg_patch/"Saving/Settings" \
-                   /tmp/pkg_patch/windows7_fix
-          cp "SFS_Win7_FPS_Booster.exe" "Play_LowCard_FPS_Boost.bat" \
-             "UnityPlayer.dll" "UnityCrashHandler64.exe" "win7fix.dll" "icu.dll" \
-             "Play_Windows7_64bit.bat" "Download_Release_Assets_Win7.bat" \
-             "Split_25MB_For_GitHub.bat" "Restore_Split_Files.bat" "WINDOWS7_FIX.md" /tmp/pkg_patch/
-          cp "icu.dll" /tmp/pkg_patch/"Spaceflight Simulator_Data/Plugins/x86_64/icu.dll"
-          cp "Spaceflight Simulator_Data/Managed/Assembly-CSharp.dll" /tmp/pkg_patch/"Spaceflight Simulator_Data/Managed/Assembly-CSharp.dll"
-          cp "Spaceflight Simulator_Data/level0" /tmp/pkg_patch/"Spaceflight Simulator_Data/level0"
-          cp "Spaceflight Simulator_Data/level3" /tmp/pkg_patch/"Spaceflight Simulator_Data/level3"
-          cp "Spaceflight Simulator_Data/boot.config" /tmp/pkg_patch/"Spaceflight Simulator_Data/boot.config"
-          cp "Spaceflight Simulator_Data/Saving/Settings/VideoSettings.txt" /tmp/pkg_patch/"Spaceflight Simulator_Data/Saving/Settings/VideoSettings.txt"
-          cp "Saving/Settings/VideoSettings.txt" /tmp/pkg_patch/"Saving/Settings/VideoSettings.txt"
-          cp "windows7_fix/Apply_Win7_Patch.ps1" /tmp/pkg_patch/windows7_fix/
-          (cd /tmp/pkg_patch && zip -9 -r /tmp/SFS-1.6.00.16-Windows7-x64-Patch.zip .)
-
           mkdir -p /tmp/pkg_full/"Spaceflight Simulator 1.6.00.16 (Win7 x64)"
-          rsync -a --exclude='.git' --exclude='.github' --exclude='rust_fps_booster/target' ./ "/tmp/pkg_full/Spaceflight Simulator 1.6.00.16 (Win7 x64)/"
+          rsync -a \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='.gitattributes' \
+            --exclude='rust_fps_booster/target' \
+            ./ "/tmp/pkg_full/Spaceflight Simulator 1.6.00.16 (Win7 x64)/"
           (cd /tmp/pkg_full && zip -6 -r /tmp/SFS-1.6.00.16-Windows7-x64-Complete.zip "Spaceflight Simulator 1.6.00.16 (Win7 x64)")
-          ls -lh SFS_Win7_FPS_Booster.exe /tmp/SFS-1.6.00.16-Windows7-x64-*.zip
+          ls -lh /tmp/SFS-1.6.00.16-Windows7-x64-Complete.zip
 
-      - name: Upload Build Artifacts
+      - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
           name: SFS-1.6.00.16-Windows7-x64
-          path: |
-            SFS_Win7_FPS_Booster.exe
-            /tmp/SFS-1.6.00.16-Windows7-x64-Patch.zip
-            /tmp/SFS-1.6.00.16-Windows7-x64-Complete.zip
+          path: /tmp/SFS-1.6.00.16-Windows7-x64-Complete.zip
 
-      - name: Attach Rust Booster & Windows 7 64-bit ZIPs to Release 'r'
+      - name: Publish Complete Windows 7 64-bit ZIP to Release 'r'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload r \
-            SFS_Win7_FPS_Booster.exe \
-            /tmp/SFS-1.6.00.16-Windows7-x64-Patch.zip \
-            /tmp/SFS-1.6.00.16-Windows7-x64-Complete.zip \
-            --clobber
+          gh release upload r /tmp/SFS-1.6.00.16-Windows7-x64-Complete.zip --clobber
