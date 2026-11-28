@@ -13,7 +13,7 @@
 #  define ICU_API __declspec(dllexport)
 #  define ICU_IMP __declspec(dllimport) __stdcall
 #else
-#  define ICU_API __attribute__((ms_abi, visibility("default"), used))
+#  define ICU_API __attribute__((ms_abi, visibility("hidden"), used))
 #  define ICU_IMP __attribute__((ms_abi))
 #endif
 

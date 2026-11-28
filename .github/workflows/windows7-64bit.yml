@@ -87,6 +87,10 @@ jobs:
                       if vrva <= rva < vrva + max(vsz, rsz): return rptr + (rva - vrva)
                   raise RuntimeError(f"{path}: bad RVA 0x{rva:x}")
               imp_rva, _ = struct.unpack_from("<II", b, opt + 112 + 8)
+              pdata_rva, pdata_sz = struct.unpack_from("<II", b, opt + 112 + 24)
+              assert pdata_rva > 0 and pdata_sz > 0, f"{path}: missing x64 .pdata Exception Directory"
+              for vsz, vrva, rsz, rptr in secs:
+                  assert rsz > 0 and rptr > 0, f"{path}: section at RVA 0x{vrva:x} has unbacked raw data"
               if not imp_rva:
                   return
               off = r2o(imp_rva)

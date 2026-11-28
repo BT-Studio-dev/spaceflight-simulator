@@ -18,7 +18,7 @@
 #  define W7_API __declspec(dllexport) __stdcall
 #  define W7_IMP __declspec(dllimport) __stdcall
 #else
-#  define W7_API __attribute__((ms_abi, visibility("default"), used))
+#  define W7_API __attribute__((ms_abi, visibility("hidden"), used))
 #  define W7_IMP __attribute__((ms_abi))
 #endif
 
@@ -58,6 +58,7 @@ typedef void    *PVOID_W;
 
 typedef struct { void *Ptr; } SRWLOCK_W;
 typedef struct { void *Ptr; } CONDITION_VARIABLE_W;
+typedef struct { uint32_t dwLowDateTime; uint32_t dwHighDateTime; } FILETIME_W;
 typedef struct { int32_t left, top, right, bottom; } RECT_W;
 typedef struct { uint32_t Data1; uint16_t Data2, Data3; uint8_t Data4[8]; } GUID_W;
 
@@ -85,6 +86,7 @@ W7_IMP void        ReleaseSRWLockExclusive(SRWLOCK_W *SRWLock);
 W7_IMP BOOL_W      SleepConditionVariableSRW(CONDITION_VARIABLE_W *ConditionVariable, SRWLOCK_W *SRWLock, DWORD_W dwMilliseconds, ULONG_W Flags);
 W7_IMP void        WakeConditionVariable(CONDITION_VARIABLE_W *ConditionVariable);
 W7_IMP ULONGLONG_W GetTickCount64(void);
+W7_IMP void        GetSystemTimeAsFileTime(FILETIME_W *lpSystemTimeAsFileTime);
 W7_IMP DWORD_W     GetLastError(void);
 W7_IMP void        SetLastError(DWORD_W dwErrCode);
 W7_IMP HANDLE_W    GetProcessHeap(void);
@@ -112,6 +114,7 @@ W7_HID extern void *__imp_ReleaseSRWLockExclusive;
 W7_HID extern void *__imp_SleepConditionVariableSRW;
 W7_HID extern void *__imp_WakeConditionVariable;
 W7_HID extern void *__imp_GetTickCount64;
+W7_HID extern void *__imp_GetSystemTimeAsFileTime;
 W7_HID extern void *__imp_GetLastError;
 W7_HID extern void *__imp_SetLastError;
 W7_HID extern void *__imp_GetProcessHeap;
@@ -135,6 +138,7 @@ typedef void        (W7_IMP *pfn_ReleaseSRWLockExclusive)(SRWLOCK_W *);
 typedef BOOL_W      (W7_IMP *pfn_SleepConditionVariableSRW)(CONDITION_VARIABLE_W *, SRWLOCK_W *, DWORD_W, ULONG_W);
 typedef void        (W7_IMP *pfn_WakeConditionVariable)(CONDITION_VARIABLE_W *);
 typedef ULONGLONG_W (W7_IMP *pfn_GetTickCount64)(void);
+typedef void        (W7_IMP *pfn_GetSystemTimeAsFileTime)(FILETIME_W *);
 typedef DWORD_W     (W7_IMP *pfn_GetLastError)(void);
 typedef void        (W7_IMP *pfn_SetLastError)(DWORD_W);
 typedef HANDLE_W    (W7_IMP *pfn_GetProcessHeap)(void);
@@ -260,7 +264,8 @@ BOOL_W W7_API WaitOnAddress(
                 ok = addr_equals(Address, CompareAddress, AddressSize) ? FALSE_W : TRUE_W;
                 break;
             }
-            wait_ms = (DWORD_W)(deadline - now);
+            ULONGLONG_W rem = deadline - now;
+            wait_ms = (rem > 0x7FFFFFFFULL) ? 0x7FFFFFFFU : (DWORD_W)rem;
         }
 
         BOOL_W slept = CALL_IMP(SleepConditionVariableSRW, &node.cv, &b->lock, wait_ms, 0);
@@ -469,6 +474,12 @@ HRESULT_W W7_API SetThreadDescription(HANDLE_W hThread, const WCHAR_W *lpThreadD
     (void)hThread;
     (void)lpThreadDescription;
     return S_OK_W;
+}
+
+void W7_API GetSystemTimePreciseAsFileTime(FILETIME_W *lpSystemTimeAsFileTime) {
+    if (lpSystemTimeAsFileTime) {
+        CALL_IMP(GetSystemTimeAsFileTime, lpSystemTimeAsFileTime);
+    }
 }
 
 static inline int32_t scale_int(int32_t v, int32_t num, int32_t den) {

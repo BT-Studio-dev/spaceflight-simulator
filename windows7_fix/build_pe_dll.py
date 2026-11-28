@@ -22,6 +22,7 @@ WIN7FIX_IMPORTS = {
         "SleepConditionVariableSRW",
         "WakeConditionVariable",
         "GetTickCount64",
+        "GetSystemTimeAsFileTime",
         "GetLastError",
         "SetLastError",
         "GetProcessHeap",
@@ -51,6 +52,7 @@ WIN7FIX_EXPORTS = [
     "CreateDXGIFactory2",
     "D3D11On12CreateDevice",
     "GetAddrInfoExCancel",
+    "GetSystemTimePreciseAsFileTime",
     "RoActivateInstance",
     "RoGetActivationFactory",
     "RoGetAgileReference",
@@ -140,11 +142,16 @@ def parse_elf64_sections_and_relocs(elf_bytes: bytes):
                 st_name, st_info, st_other, st_shndx, st_value, st_size = struct.unpack_from("<IBBHQQ", raw, s_off)
                 end = strtab.find(b"\0", st_name)
                 sname = strtab[st_name:end].decode("ascii", "replace")
-                symtab.append((sname, st_value, st_shndx, st_info))
+                symtab.append((sname, st_value, st_size, st_shndx, st_info))
         elif sh_type == 4:  # SHT_RELA
             rela_sections.append((name, sh_info, elf_bytes[sh_offset : sh_offset + sh_size]))
 
-    symbols = {name: val for (name, val, shndx, info) in symtab if name and shndx != 0}
+    symbols = {name: val for (name, val, sz, shndx, info) in symtab if name and shndx != 0}
+    text_idx = sections.get(".text", {}).get("idx", -1)
+    func_symbols = sorted(
+        [(name, val, sz) for (name, val, sz, shndx, info) in symtab if shndx == text_idx and (info & 0xF) == 2 and sz > 0],
+        key=lambda x: x[1],
+    )
 
     dir64_rvas = []
     R_X86_64_64 = 1
@@ -160,7 +167,7 @@ def parse_elf64_sections_and_relocs(elf_bytes: bytes):
             elif rtype not in (0, 2, 4):  # NONE, PC32, PLT32
                 raise RuntimeError(f"Unexpected ELF relocation type {rtype} in {rname} at 0x{r_offset:x}")
 
-    return sections, symbols, sorted(set(dir64_rvas))
+    return sections, symbols, func_symbols, sorted(set(dir64_rvas))
 
 
 def build_idata(idata_rva: int, imports_by_dll: dict):
@@ -289,6 +296,118 @@ def build_edata(edata_rva: int, dll_name: str, export_rvas: dict):
     return bytes(buf)
 
 
+def build_pdata_and_xdata(text_data: bytes, text_rva: int, xdata_base_rva: int, func_symbols: list, image_base: int):
+    """
+    Build Windows x64 .pdata (RUNTIME_FUNCTION[]) and .xdata (UNWIND_INFO[] in .rdata)
+    from canonical GCC (-mabi=ms -fno-shrink-wrap -fno-optimize-sibling-calls) prologues.
+    Verifies MS x64 ABI stack 16-byte alignment and nonvolatile GPR unwind codes.
+    """
+    NONVOL_REGS = {3, 5, 6, 7, 12, 13, 14, 15}  # RBX, RBP, RSI, RDI, R12..R15
+    UWOP_PUSH_NONVOL = 0
+    UWOP_ALLOC_LARGE = 1
+    UWOP_ALLOC_SMALL = 2
+
+    unique_funcs = []
+    seen_starts = set()
+    for fname, fva, fsz in func_symbols:
+        if fva in seen_starts:
+            continue
+        seen_starts.add(fva)
+        unique_funcs.append((fname, fva, fsz))
+
+    pdata_entries = []
+    xdata_blobs = []
+    xdata_cache = {}
+
+    for fname, fva, fsz in unique_funcs:
+        begin_rva = fva - image_base
+        end_rva = begin_rva + fsz
+        off0 = begin_rva - text_rva
+        fbytes = text_data[off0 : off0 + fsz]
+        if len(fbytes) != fsz:
+            raise RuntimeError(f"Function {fname} out of .text bounds")
+
+        pos = 0
+        ops = []
+        num_pushes = 0
+        stack_alloc = 0
+
+        while pos < len(fbytes):
+            b0 = fbytes[pos]
+            if 0x50 <= b0 <= 0x57 and (b0 - 0x50) in NONVOL_REGS:
+                reg = b0 - 0x50
+                pos += 1
+                ops.append((pos, UWOP_PUSH_NONVOL, reg, []))
+                num_pushes += 1
+                continue
+            if b0 == 0x41 and pos + 1 < len(fbytes) and 0x50 <= fbytes[pos + 1] <= 0x57:
+                reg = 8 + (fbytes[pos + 1] - 0x50)
+                if reg in NONVOL_REGS:
+                    pos += 2
+                    ops.append((pos, UWOP_PUSH_NONVOL, reg, []))
+                    num_pushes += 1
+                    continue
+            if pos + 4 <= len(fbytes) and fbytes[pos : pos + 3] == b"\x48\x83\xec":
+                imm8 = fbytes[pos + 3]
+                if imm8 == 0 or (imm8 % 8) != 0:
+                    raise RuntimeError(f"{fname}: invalid sub rsp, 0x{imm8:x}")
+                pos += 4
+                ops.append((pos, UWOP_ALLOC_SMALL, (imm8 // 8) - 1, []))
+                stack_alloc += imm8
+                break
+            if pos + 7 <= len(fbytes) and fbytes[pos : pos + 3] == b"\x48\x81\xec":
+                imm32 = struct.unpack_from("<I", fbytes, pos + 3)[0]
+                if imm32 == 0 or (imm32 % 8) != 0:
+                    raise RuntimeError(f"{fname}: invalid sub rsp, 0x{imm32:x}")
+                pos += 7
+                if imm32 <= (512 * 1024 - 8):
+                    ops.append((pos, UWOP_ALLOC_LARGE, 0, [imm32 // 8]))
+                else:
+                    ops.append((pos, UWOP_ALLOC_LARGE, 1, [imm32 & 0xFFFF, (imm32 >> 16) & 0xFFFF]))
+                stack_alloc += imm32
+                break
+            break
+
+        prolog_size = pos
+        if prolog_size > 255:
+            raise RuntimeError(f"{fname}: prolog_size {prolog_size} > 255")
+
+        if ops:
+            total_frame = num_pushes * 8 + stack_alloc
+            if (total_frame % 16) != 8:
+                raise RuntimeError(
+                    f"{fname}: MS x64 stack misalignment! pushes={num_pushes}*8 + sub=0x{stack_alloc:x} -> {total_frame} (mod 16 != 8)"
+                )
+
+        u16_codes = []
+        for code_off, op_code, op_info, extra_u16 in reversed(ops):
+            u16_codes.append((code_off & 0xFF) | ((op_code & 0xF) << 8) | ((op_info & 0xF) << 12))
+            u16_codes.extend(extra_u16)
+
+        count_of_codes = len(u16_codes)
+        if count_of_codes % 2 == 1:
+            u16_codes.append(0)
+
+        uinfo = bytearray(4 + 2 * len(u16_codes))
+        struct.pack_into("<BBBB", uinfo, 0, 0x01, prolog_size, count_of_codes, 0x00)
+        for i, w in enumerate(u16_codes):
+            struct.pack_into("<H", uinfo, 4 + 2 * i, w)
+        uinfo_bytes = bytes(uinfo)
+
+        if uinfo_bytes not in xdata_cache:
+            xdata_cache[uinfo_bytes] = sum(len(b) for b in xdata_blobs)
+            xdata_blobs.append(uinfo_bytes)
+
+        pdata_entries.append((begin_rva, end_rva, xdata_cache[uinfo_bytes]))
+
+    pdata_buf = bytearray(12 * len(pdata_entries))
+    for i, (b_rva, e_rva, x_off) in enumerate(pdata_entries):
+        struct.pack_into("<III", pdata_buf, i * 12, b_rva, e_rva, xdata_base_rva + x_off)
+
+    xdata_buf = b"".join(xdata_blobs)
+    return bytes(pdata_buf), xdata_buf
+
+
 def build_reloc(dir64_addrs: list, image_base: int):
     """Build PE32+ .reloc section from list of absolute 64-bit VAs."""
     by_page = {}
@@ -335,6 +454,8 @@ def build_dll_via_gcc_ld(c_source: str, out_dll: str, dll_name: str, image_base:
         subprocess.check_call([
             "gcc", "-O2", "-mabi=ms", "-fshort-wchar", "-mno-red-zone",
             "-fPIC", "-fno-plt", "-fno-stack-protector",
+            "-fno-shrink-wrap", "-fno-optimize-sibling-calls",
+            "-fno-schedule-insns", "-fno-schedule-insns2",
             "-fno-asynchronous-unwind-tables", "-fno-unwind-tables",
             "-ffreestanding", "-nostdlib", "-fno-ident",
             "-Wall", "-Wextra", "-Werror",
@@ -372,13 +493,13 @@ SECTIONS {{
             ])
             with open(elf_path, "rb") as f:
                 elf_bytes = f.read()
-            secs, syms, dir64 = parse_elf64_sections_and_relocs(elf_bytes)
-            return secs, syms, dir64, idata_bytes, imp_dir_rva, imp_dir_sz, iat_rva, iat_sz
+            secs, syms, func_syms, dir64 = parse_elf64_sections_and_relocs(elf_bytes)
+            return secs, syms, func_syms, dir64, idata_bytes, imp_dir_rva, imp_dir_sz, iat_rva, iat_sz
 
         # Pass 1 with generous spacing to measure exact section sizes
-        secs1, _, _, _, _, _, _, _ = run_link(0x1000, 0x10000, 0x20000, 0x40000)
+        secs1, _, _, _, _, _, _, _, _ = run_link(0x1000, 0x10000, 0x20000, 0x40000)
         text_sz = max(1, secs1.get(".text", {}).get("size", 0))
-        rdata_sz = max(1, secs1.get(".rdata", {}).get("size", 0))
+        rdata_sz = max(1, secs1.get(".rdata", {}).get("size", 0)) + 0x400  # reserve space for .xdata UNWIND_INFO
         data_raw_sz = secs1.get(".data", {}).get("size", 0)
         bss_sz = secs1.get(".bss", {}).get("size", 0)
 
@@ -392,7 +513,7 @@ SECTIONS {{
         idata_rva = align_up(data_rva + data_vsize, sec_align)
 
         # Pass 2 with exact final section RVAs
-        secs, syms, dir64_vas, idata_bytes, imp_dir_rva, imp_dir_sz, iat_rva, iat_sz = run_link(
+        secs, syms, func_syms, dir64_vas, idata_bytes, imp_dir_rva, imp_dir_sz, iat_rva, iat_sz = run_link(
             text_rva, rdata_rva, data_rva, idata_rva
         )
 
@@ -400,12 +521,23 @@ SECTIONS {{
         rdata_data = secs.get(".rdata", {}).get("data", b"\x00")
         if not rdata_data:
             rdata_data = b"\x00"
+        if len(rdata_data) % 4:
+            rdata_data = rdata_data + b"\x00" * (4 - (len(rdata_data) % 4))
+        xdata_base_rva = rdata_rva + len(rdata_data)
+        pdata_sec_bytes, xdata_bytes = build_pdata_and_xdata(text_data, text_rva, xdata_base_rva, func_syms, image_base)
+        rdata_data = rdata_data + xdata_bytes
+        if align_up(rdata_rva + len(rdata_data), sec_align) > data_rva:
+            raise RuntimeError("rdata + xdata exceeded reserved section bound")
+        pdata_dir_size = len(pdata_sec_bytes)
+
         data_data = secs.get(".data", {}).get("data", b"")
         bss_sec = secs.get(".bss", None)
         if bss_sec and bss_sec["size"] > 0:
             data_virt_size = (bss_sec["addr"] - (image_base + data_rva)) + bss_sec["size"]
         else:
             data_virt_size = max(16, len(data_data))
+        if len(data_data) < data_virt_size:
+            data_data = data_data + b"\x00" * (data_virt_size - len(data_data))
 
         edata_rva = align_up(idata_rva + len(idata_bytes), sec_align)
         export_rvas = {}
@@ -415,7 +547,9 @@ SECTIONS {{
             export_rvas[exp] = syms[exp] - image_base
         edata_bytes = build_edata(edata_rva, dll_name, export_rvas)
 
-        reloc_rva = align_up(edata_rva + len(edata_bytes), sec_align)
+        pdata_rva = align_up(edata_rva + len(edata_bytes), sec_align)
+
+        reloc_rva = align_up(pdata_rva + len(pdata_sec_bytes), sec_align)
         reloc_bytes = build_reloc(dir64_vas, image_base)
 
         entry_rva = syms["DllMain"] - image_base
@@ -429,12 +563,13 @@ SECTIONS {{
         IMG_SCN_MEM_WRITE = 0x80000000
 
         pe_sections = [
-            (b".text\x00\x00\x00",  len(text_data),   text_rva,  text_data,   IMG_SCN_CNT_CODE | IMG_SCN_MEM_EXECUTE | IMG_SCN_MEM_READ),
-            (b".rdata\x00\x00",     len(rdata_data),  rdata_rva, rdata_data,  IMG_SCN_CNT_INIT | IMG_SCN_MEM_READ),
-            (b".data\x00\x00\x00",  data_virt_size,   data_rva,  data_data,   IMG_SCN_CNT_INIT | IMG_SCN_MEM_READ | IMG_SCN_MEM_WRITE),
-            (b".idata\x00\x00",     len(idata_bytes), idata_rva, idata_bytes, IMG_SCN_CNT_INIT | IMG_SCN_MEM_READ | IMG_SCN_MEM_WRITE),
-            (b".edata\x00\x00",     len(edata_bytes), edata_rva, edata_bytes, IMG_SCN_CNT_INIT | IMG_SCN_MEM_READ),
-            (b".reloc\x00\x00",     len(reloc_bytes), reloc_rva, reloc_bytes, IMG_SCN_CNT_INIT | IMG_SCN_MEM_READ | IMG_SCN_MEM_DISCARDABLE),
+            (b".text\x00\x00\x00",  len(text_data),       text_rva,  text_data,       IMG_SCN_CNT_CODE | IMG_SCN_MEM_EXECUTE | IMG_SCN_MEM_READ),
+            (b".rdata\x00\x00",     len(rdata_data),      rdata_rva, rdata_data,      IMG_SCN_CNT_INIT | IMG_SCN_MEM_READ),
+            (b".data\x00\x00\x00",  data_virt_size,       data_rva,  data_data,       IMG_SCN_CNT_INIT | IMG_SCN_MEM_READ | IMG_SCN_MEM_WRITE),
+            (b".idata\x00\x00",     len(idata_bytes),     idata_rva, idata_bytes,     IMG_SCN_CNT_INIT | IMG_SCN_MEM_READ | IMG_SCN_MEM_WRITE),
+            (b".edata\x00\x00",     len(edata_bytes),     edata_rva, edata_bytes,     IMG_SCN_CNT_INIT | IMG_SCN_MEM_READ),
+            (b".pdata\x00\x00",     len(pdata_sec_bytes), pdata_rva, pdata_sec_bytes, IMG_SCN_CNT_INIT | IMG_SCN_MEM_READ),
+            (b".reloc\x00\x00",     len(reloc_bytes),     reloc_rva, reloc_bytes,     IMG_SCN_CNT_INIT | IMG_SCN_MEM_READ | IMG_SCN_MEM_DISCARDABLE),
         ]
 
         dos_hdr = bytearray(0x80)
@@ -508,7 +643,7 @@ SECTIONS {{
             (edata_rva, len(edata_bytes)),   # 0: Export
             (imp_dir_rva, imp_dir_sz),       # 1: Import
             (0, 0),                          # 2: Resource
-            (0, 0),                          # 3: Exception
+            (pdata_rva, pdata_dir_size),     # 3: Exception (.pdata)
             (0, 0),                          # 4: Security
             (reloc_rva, len(reloc_bytes)),   # 5: BaseReloc
             (0, 0),                          # 6: Debug
