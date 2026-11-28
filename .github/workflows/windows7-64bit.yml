@@ -57,9 +57,16 @@ jobs:
           assert u_ver == "6000.1.17f1", f"Unexpected Unity version {u_ver}"
           EOF
 
-      - name: Build win7fix.dll & icu.dll (Subsystem 6.1 Windows 7 x64)
+      - name: Verify pre-built audited win7fix.dll & icu.dll (Subsystem 6.1 Windows 7 x64, zero SSE/movaps)
         run: |
-          python3 windows7_fix/build_pe_dll.py
+          cp -f icu.dll "Spaceflight Simulator_Data/Plugins/x86_64/icu.dll"
+          for dll in win7fix.dll icu.dll; do
+            if objdump -d "$dll" | grep -E "%xmm|%ymm|movaps|movups|movdqa|movdqu|addr32|\\(bad\\)"; then
+              echo "ERROR: Forbidden SSE/XMM instruction found in $dll"
+              exit 1
+            fi
+          done
+          sha256sum win7fix.dll icu.dll "Spaceflight Simulator_Data/Plugins/x86_64/icu.dll"
 
       - name: Patch Release 'r' UnityPlayer.dll & UnityCrashHandler64.exe for Windows 7 x64
         run: |

@@ -529,6 +529,7 @@ BOOL_W W7_API AdjustWindowRectExForDpi(
 
 typedef HRESULT_W (W7_IMP *pfn_CreateDXGIFactory1_t)(const GUID_W *riid, void **ppFactory);
 static volatile pfn_CreateDXGIFactory1_t g_pfnCreateDXGIFactory1 = NULL;
+static volatile pfn_CreateDXGIFactory1_t g_pfnCreateDXGIFactory0 = NULL;
 
 static const WCHAR_W g_dxgi_dll_name[] = { 'd','x','g','i','.','d','l','l',0 };
 static const char    g_create_factory1[] = "CreateDXGIFactory1";
@@ -539,18 +540,22 @@ HRESULT_W W7_API CreateDXGIFactory2(UINT_W Flags, const GUID_W *riid, void **ppF
     if (!riid || !ppFactory) return E_INVALIDARG_W;
     *ppFactory = NULL;
 
-    pfn_CreateDXGIFactory1_t fn = g_pfnCreateDXGIFactory1;
-    if (!fn) {
+    pfn_CreateDXGIFactory1_t fn1 = g_pfnCreateDXGIFactory1;
+    pfn_CreateDXGIFactory1_t fn0 = g_pfnCreateDXGIFactory0;
+    if (!fn1 && !fn0) {
         HANDLE_W hDxgi = CALL_IMP(LoadLibraryW, g_dxgi_dll_name);
         if (!hDxgi) return E_FAIL_W;
-        fn = (pfn_CreateDXGIFactory1_t)CALL_IMP(GetProcAddress, hDxgi, g_create_factory1);
-        if (!fn) {
-            fn = (pfn_CreateDXGIFactory1_t)CALL_IMP(GetProcAddress, hDxgi, g_create_factory0);
-        }
-        if (!fn) return E_NOINTERFACE_W;
-        __atomic_store_n(&g_pfnCreateDXGIFactory1, fn, __ATOMIC_RELEASE);
+        fn1 = (pfn_CreateDXGIFactory1_t)CALL_IMP(GetProcAddress, hDxgi, g_create_factory1);
+        fn0 = (pfn_CreateDXGIFactory1_t)CALL_IMP(GetProcAddress, hDxgi, g_create_factory0);
+        if (!fn1 && !fn0) return E_NOINTERFACE_W;
+        __atomic_store_n(&g_pfnCreateDXGIFactory0, fn0, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_pfnCreateDXGIFactory1, fn1, __ATOMIC_RELEASE);
     }
-    return fn(riid, ppFactory);
+    if (fn1) {
+        HRESULT_W hr = fn1(riid, ppFactory);
+        if (hr >= 0 || !fn0) return hr;
+    }
+    return fn0(riid, ppFactory);
 }
 
 HRESULT_W W7_API D3D11On12CreateDevice(

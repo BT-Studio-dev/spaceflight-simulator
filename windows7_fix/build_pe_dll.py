@@ -440,7 +440,7 @@ def build_dll_via_gcc_ld(c_source: str, out_dll: str, dll_name: str, image_base:
     if mingw:
         libs = [f"-l{dll[:-4].lower()}" for dll in imports_map.keys()]
         cmd = [
-            mingw, "-shared", "-O2", "-ffreestanding", "-fno-ident", "-nostdlib",
+            mingw, "-shared", "-O2", "-mgeneral-regs-only", "-ffreestanding", "-fno-ident", "-nostdlib",
             "-Wl,--subsystem,windows:6.1",
             f"-Wl,--image-base,0x{image_base:x}",
             "-e", "DllMain",
@@ -452,7 +452,7 @@ def build_dll_via_gcc_ld(c_source: str, out_dll: str, dll_name: str, image_base:
     with tempfile.TemporaryDirectory() as tmp:
         obj_path = os.path.join(tmp, "mod.o")
         subprocess.check_call([
-            "gcc", "-O2", "-mabi=ms", "-fshort-wchar", "-mno-red-zone",
+            "gcc", "-O2", "-mabi=ms", "-mgeneral-regs-only", "-fshort-wchar", "-mno-red-zone",
             "-fPIC", "-fno-plt", "-fno-stack-protector",
             "-fno-shrink-wrap", "-fno-optimize-sibling-calls",
             "-fno-schedule-insns", "-fno-schedule-insns2",
@@ -693,6 +693,13 @@ SECTIONS {{
         os.makedirs(os.path.dirname(os.path.abspath(out_dll)), exist_ok=True)
         with open(out_dll, "wb") as f:
             f.write(file_buf)
+
+        if shutil.which("objdump"):
+            dis = subprocess.check_output(["objdump", "-d", out_dll], text=True)
+            for forbidden in ("%xmm", "%ymm", "%zmm", "%mm", "movaps", "movups", "movdqa", "movdqu", "addr32", "(bad)"):
+                if forbidden in dis:
+                    raise RuntimeError(f"Forbidden instruction/register {forbidden!r} found in {out_dll}!")
+
         print(f"Built {out_dll}: {len(file_buf):,} bytes, CheckSum=0x{chk:08x}, DIR64 relocs={len(dir64_vas)}")
 
 
