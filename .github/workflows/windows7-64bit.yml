@@ -23,10 +23,21 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p /tmp/release_r
-          gh release download r --dir /tmp/release_r --clobber
+          gh release download r --dir /tmp/release_r --clobber -p "resources.assets" -p "UnityPlayer.dll"
           echo "375cdef36893885cc6b9c907398c15174303344c60e5dc3f0d278f1545b75e9a  /tmp/release_r/resources.assets" | sha256sum -c -
           echo "8f0affef8dace3a3362a2dfa8222832aad01df1a014703d532e99b5d38d839ad  /tmp/release_r/UnityPlayer.dll" | sha256sum -c -
+          NEED_COMMIT=0
+          if [ ! -f "Spaceflight Simulator_Data/resources.assets" ]; then
+            NEED_COMMIT=1
+          fi
           cp -f /tmp/release_r/resources.assets "Spaceflight Simulator_Data/resources.assets"
+          if [ "$NEED_COMMIT" = "1" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "Spaceflight Simulator_Data/resources.assets"
+            git commit -m "Add Spaceflight Simulator_Data/resources.assets (37.3 MB) from Release 'r'"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
           cp -f /tmp/release_r/UnityPlayer.dll ./UnityPlayer.dll
 
       - name: Validate resources.assets (Unity 6000.1.17f1 Format-22 Header)
