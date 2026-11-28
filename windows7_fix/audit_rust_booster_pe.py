@@ -40,6 +40,10 @@ def main() -> None:
         struct.unpack_from("<IIII", b, opt + opt_sz + i * 40 + 8)
         for i in range(num_sec)
     ]
+    for vsz, vrva, rsz, rptr in secs:
+        assert rsz > 0 and rptr > 0, (
+            f"{path}: section at RVA 0x{vrva:x} has SizeOfRawData=0 (Win7 0xC000007B hazard)"
+        )
 
     def rva2off(rva: int) -> int:
         for vsz, vrva, rsz, rptr in secs:

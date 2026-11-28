@@ -164,7 +164,7 @@ jobs:
               print(f"[OK] {path} ({len(b):,} bytes)")
 
           for fn in ["SFS_Win7_FPS_Booster.exe", "Spaceflight Simulator.exe", "UnityPlayer.dll", "UnityCrashHandler64.exe", "win7fix.dll", "icu.dll"]:
-              check_pe(fn, require_pdata=(fn != "SFS_Win7_FPS_Booster.exe"))
+              check_pe(fn, require_pdata=True)
           EOF
 
       - name: Package Patch-Only ZIP & Complete Ready-to-Play Windows 7 64-bit ZIP

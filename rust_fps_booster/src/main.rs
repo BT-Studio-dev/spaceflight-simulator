@@ -692,8 +692,8 @@ unsafe fn parse_cli() -> CliOpts {
 // Main Entry Point (mainCRTStartup)
 // ============================================================================
 
-static mut MODULE_DIR_BUF: [u16; 520] = [0; 520];
-static mut CMDLINE_LAUNCH_BUF: [u16; 520] = [0; 520];
+static mut MODULE_DIR_BUF: [u16; 520] = [0x002E; 520];
+static mut CMDLINE_LAUNCH_BUF: [u16; 520] = [0x0020; 520];
 
 unsafe fn set_working_dir_to_exe() {
     let len = GetModuleFileNameW(null_mut(), core::ptr::addr_of_mut!(MODULE_DIR_BUF[0]), 512) as usize;
