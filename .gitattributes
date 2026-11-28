@@ -1,0 +1,11 @@
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.dll binary
+*.exe binary
+*.assets binary
+*.resS binary
+*.resource binary
+*.part1 binary
+*.part2 binary
+*.part3 binary

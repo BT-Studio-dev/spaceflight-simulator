@@ -1,0 +1,132 @@
+name: Build & Publish Windows 7 64-bit Complete Release
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "**"
+
+permissions:
+  contents: write
+
+jobs:
+  windows7-x64:
+    name: Windows 7 SP1 x64 Patch & Complete Build (Release 'r')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download UnityPlayer.dll (31.98 MiB) & resources.assets (37.33 MiB) from Release 'r'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/release_r
+          gh release download r --dir /tmp/release_r --clobber
+          echo "375cdef36893885cc6b9c907398c15174303344c60e5dc3f0d278f1545b75e9a  /tmp/release_r/resources.assets" | sha256sum -c -
+          echo "8f0affef8dace3a3362a2dfa8222832aad01df1a014703d532e99b5d38d839ad  /tmp/release_r/UnityPlayer.dll" | sha256sum -c -
+          cp -f /tmp/release_r/resources.assets "Spaceflight Simulator_Data/resources.assets"
+          cp -f /tmp/release_r/UnityPlayer.dll ./UnityPlayer.dll
+
+      - name: Validate resources.assets (Unity 6000.1.17f1 Format-22 Header)
+        run: |
+          python3 - <<'EOF'
+          import os, struct
+          p = "Spaceflight Simulator_Data/resources.assets"
+          sz = os.path.getsize(p)
+          with open(p, "rb") as f:
+              hdr = f.read(128)
+          _, _, ver, _ = struct.unpack_from(">IIII", hdr, 0)
+          _, msz64, fsz64, doff64 = struct.unpack_from(">IQQQ", hdr, 20)
+          u_ver = hdr[48 : hdr.find(b"\0", 48)].decode("ascii")
+          print(f"resources.assets: size={sz:,} B (header fileSize={fsz64:,} B), format={ver}, unityVersion={u_ver}")
+          assert ver == 22, f"Expected format 22, got {ver}"
+          assert fsz64 == sz, f"Truncated resources.assets: header={fsz64}, actual={sz}"
+          assert u_ver == "6000.1.17f1", f"Unexpected Unity version {u_ver}"
+          EOF
+
+      - name: Install MinGW-w64 x86_64 cross-compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 zip
+
+      - name: Build win7fix.dll & icu.dll (Subsystem 6.1 Windows 7 x64)
+        run: |
+          python3 windows7_fix/build_pe_dll.py
+
+      - name: Patch Release 'r' UnityPlayer.dll & UnityCrashHandler64.exe for Windows 7 x64
+        run: |
+          python3 windows7_fix/patch_pe_win7.py \
+            --unity-in UnityPlayer.dll \
+            --unity-out UnityPlayer.dll \
+            --crash-in UnityCrashHandler64.exe \
+            --crash-out UnityCrashHandler64.exe
+
+      - name: Verify All PE32+ Binaries & Zero Non-Win7 API-Set Imports
+        run: |
+          python3 - <<'EOF'
+          import glob, struct
+
+          def check_pe(path):
+              with open(path, "rb") as f:
+                  b = f.read()
+              pe = struct.unpack_from("<I", b, 0x3C)[0]
+              opt = pe + 24
+              num_sec = struct.unpack_from("<H", b, pe + 6)[0]
+              opt_sz = struct.unpack_from("<H", b, pe + 20)[0]
+              secs = [struct.unpack_from("<IIII", b, opt + opt_sz + i*40 + 8) for i in range(num_sec)]
+              def r2o(rva):
+                  for vsz, vrva, rsz, rptr in secs:
+                      if vrva <= rva < vrva + max(vsz, rsz): return rptr + (rva - vrva)
+                  raise RuntimeError(f"{path}: bad RVA 0x{rva:x}")
+              imp_rva, _ = struct.unpack_from("<II", b, opt + 112 + 8)
+              if not imp_rva:
+                  return
+              off = r2o(imp_rva)
+              while True:
+                  ilt, ts, fc, name_rva, iat = struct.unpack_from("<IIIII", b, off)
+                  if not ilt and not name_rva:
+                      break
+                  noff = r2o(name_rva)
+                  dll = b[noff : b.find(b"\0", noff)].decode("ascii")
+                  if dll.lower().startswith("api-ms-win-") and not dll.lower().startswith("api-ms-win-crt-"):
+                      raise AssertionError(f"{path} still imports non-Win7 API-set {dll}")
+                  off += 20
+              print(f"[OK] {path} ({len(b):,} bytes)")
+
+          for fn in ["Spaceflight Simulator.exe", "UnityPlayer.dll", "UnityCrashHandler64.exe", "win7fix.dll", "icu.dll"]:
+              check_pe(fn)
+          EOF
+
+      - name: Package Patch-Only ZIP & Complete Ready-to-Play Windows 7 64-bit ZIP
+        run: |
+          mkdir -p /tmp/pkg_patch/"Spaceflight Simulator_Data/Plugins/x86_64" /tmp/pkg_patch/windows7_fix
+          cp "UnityPlayer.dll" "UnityCrashHandler64.exe" "win7fix.dll" "icu.dll" \
+             "Play_Windows7_64bit.bat" "Download_Release_Assets_Win7.bat" \
+             "Split_25MB_For_GitHub.bat" "Restore_Split_Files.bat" "WINDOWS7_FIX.md" /tmp/pkg_patch/
+          cp "icu.dll" /tmp/pkg_patch/"Spaceflight Simulator_Data/Plugins/x86_64/icu.dll"
+          cp "windows7_fix/Apply_Win7_Patch.ps1" /tmp/pkg_patch/windows7_fix/
+          (cd /tmp/pkg_patch && zip -9 -r /tmp/SFS-1.6.00.16-Windows7-x64-Patch.zip .)
+
+          mkdir -p /tmp/pkg_full/"Spaceflight Simulator 1.6.00.16 (Win7 x64)"
+          rsync -a --exclude='.git' --exclude='.github' ./ "/tmp/pkg_full/Spaceflight Simulator 1.6.00.16 (Win7 x64)/"
+          (cd /tmp/pkg_full && zip -6 -r /tmp/SFS-1.6.00.16-Windows7-x64-Complete.zip "Spaceflight Simulator 1.6.00.16 (Win7 x64)")
+          ls -lh /tmp/SFS-1.6.00.16-Windows7-x64-*.zip
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SFS-1.6.00.16-Windows7-x64
+          path: |
+            /tmp/SFS-1.6.00.16-Windows7-x64-Patch.zip
+            /tmp/SFS-1.6.00.16-Windows7-x64-Complete.zip
+
+      - name: Attach Windows 7 64-bit Patch & Complete ZIPs to Release 'r'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload r \
+            /tmp/SFS-1.6.00.16-Windows7-x64-Patch.zip \
+            /tmp/SFS-1.6.00.16-Windows7-x64-Complete.zip \
+            --clobber
