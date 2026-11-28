@@ -38,18 +38,13 @@ jobs:
           with open(p, "rb") as f:
               hdr = f.read(128)
           _, _, ver, _ = struct.unpack_from(">IIII", hdr, 0)
-          _, msz64, fsz64, doff64 = struct.unpack_from(">IQQQ", hdr, 20)
+          msz32, fsz64, doff64, unk64 = struct.unpack_from(">IQQQ", hdr, 20)
           u_ver = hdr[48 : hdr.find(b"\0", 48)].decode("ascii")
-          print(f"resources.assets: size={sz:,} B (header fileSize={fsz64:,} B), format={ver}, unityVersion={u_ver}")
+          print(f"resources.assets: size={sz:,} B (header fileSize={fsz64:,} B, metadata={msz32:,} B), format={ver}, unityVersion={u_ver}")
           assert ver == 22, f"Expected format 22, got {ver}"
           assert fsz64 == sz, f"Truncated resources.assets: header={fsz64}, actual={sz}"
           assert u_ver == "6000.1.17f1", f"Unexpected Unity version {u_ver}"
           EOF
-
-      - name: Install MinGW-w64 x86_64 cross-compiler
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 zip
 
       - name: Build win7fix.dll & icu.dll (Subsystem 6.1 Windows 7 x64)
         run: |

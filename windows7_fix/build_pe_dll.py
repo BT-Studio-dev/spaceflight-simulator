@@ -317,16 +317,16 @@ def build_reloc(dir64_addrs: list, image_base: int):
 
 
 def build_dll_via_gcc_ld(c_source: str, out_dll: str, dll_name: str, image_base: int, imports_map: dict, export_names: list):
-    mingw = shutil.which("x86_64-w64-mingw32-gcc")
+    mingw = shutil.which("x86_64-w64-mingw32-gcc") if sys.platform == "win32" else None
     if mingw:
         libs = [f"-l{dll[:-4].lower()}" for dll in imports_map.keys()]
         cmd = [
-            mingw, "-shared", "-O2", "-fno-ident", "-nostdlib",
+            mingw, "-shared", "-O2", "-ffreestanding", "-fno-ident", "-nostdlib",
             "-Wl,--subsystem,windows:6.1",
             f"-Wl,--image-base,0x{image_base:x}",
             "-e", "DllMain",
             c_source, "-o", out_dll,
-        ] + libs
+        ] + libs + ["-lgcc"]
         subprocess.check_call(cmd)
         return
 
