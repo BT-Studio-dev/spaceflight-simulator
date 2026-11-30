@@ -1,0 +1,46 @@
+name: Publish experimental multiplayer release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the tested package from its completed build
+        uses: actions/download-artifact@v4
+        with:
+          name: SFS-1.6.00.16-Experimental-Multiplayer-Windows-x64
+          run-id: 46458501182
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: release-files
+      - name: Verify and publish the experimental prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd release-files
+          sha256sum -c SFS-1.6.00.16-Experimental-Multiplayer-Windows-x64.zip.sha256
+          unzip -tq SFS-1.6.00.16-Experimental-Multiplayer-Windows-x64.zip
+          if gh release view experimental-multiplayer-1.6.00.16-v1 >/dev/null 2>&1; then
+            echo 'The experimental release already exists. Refusing to overwrite it.' >&2
+            exit 1
+          fi
+          cat > notes.txt <<'NOTES'
+          Experimental all-in-one package with the patched Spaceflight Simulator 1.6.00.16 game, third-party multiplayer client, dependencies and dedicated server. Radmin VPN is not included.
+
+          Extract to a new folder and read MULTIPLAYER-START-HERE.txt. Back up existing saves and test with a new world. The dedicated server is configured for four connections including the host. Use a new password and share it privately; it is stored in plaintext.
+
+          The package and server configuration passed automated build checks. Multiplayer gameplay, the chat cooldown fix, four-player synchronization and Windows 7 compatibility have not been verified. Unity 6 does not officially support Windows 7. Network latency depends on your connection.
+          NOTES
+          gh release create experimental-multiplayer-1.6.00.16-v1 \
+            SFS-1.6.00.16-Experimental-Multiplayer-Windows-x64.zip \
+            SFS-1.6.00.16-Experimental-Multiplayer-Windows-x64.zip.sha256 \
+            --target cf962a118fa4285fcf97d0ef48b05bc78aa18f15 \
+            --title 'SFS 1.6.00.16 — Experimental Multiplayer Complete' \
+            --notes-file notes.txt --prerelease --latest=false
