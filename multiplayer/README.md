@@ -1,6 +1,8 @@
 # Optional experimental four-player multiplayer
 
-This setup uses the independent, work-in-progress [SFS Multiplayer Mod v0.5.0](https://github.com/SFSPlayer-sys/Spaceflight-Simulator-MultiplayerMod/releases/tag/v0.5.0). Its author states support for SFS 1.6 and provides shared-world rocket synchronization and in-game text chat. This is **not an official SFS or Radmin VPN feature**, and it has not been tested with this patched 1.6.00.16 build, Windows 7, or four real players. Back up saves before trying it. A VPN alone does not add multiplayer. The scripts do not install Radmin VPN or alter firewall settings.
+This setup uses the independent, work-in-progress [SFS Multiplayer Mod v0.5.0](https://github.com/SFSPlayer-sys/Spaceflight-Simulator-MultiplayerMod/releases/tag/v0.5.0). Its author states support for SFS 1.6 and provides shared-world rocket synchronization and in-game text chat. This is **not an official SFS or Radmin VPN feature**. Back up saves before trying it. A VPN alone does not add multiplayer. The scripts do not install Radmin VPN or alter firewall settings.
+
+**Known problem:** the upstream prebuilt client downloaded by the installer reported a missing `MonoMod.Backports` dependency and scene-unload exceptions on one Windows 7 / SFS 1.6.00.16 system. An [experimental source-built client](https://github.com/BT-Studio-dev/spaceflight-simulator/actions/workflows/multiplayer-client-fix.yml) targets this repository's Harmony version and guards the observed null references. It has not yet been verified in that game or in a four-player session; the installer below still installs the upstream prebuilt client, not this experimental build.
 
 ## Every player: install the client
 

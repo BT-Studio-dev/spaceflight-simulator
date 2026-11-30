@@ -64,7 +64,7 @@ Built from [`rust_fps_booster/`](rust_fps_booster/) in `#![no_std]` + `#![no_mai
 
 ## Optional multiplayer over a VPN
 
-An **experimental** third-party multiplayer setup for up to four connected players and in-game text chat is available in [`multiplayer/README.md`](multiplayer/README.md). It requires separate installation of the multiplayer mod, UITools, a dedicated server and a trusted VPN such as Radmin VPN. This integration is not yet tested with this patched game build or Windows 7; a VPN cannot guarantee low network latency. Back up worlds first.
+An **experimental** third-party multiplayer setup for up to four connected players and in-game text chat is available in [`multiplayer/README.md`](multiplayer/README.md). It requires separate installation of the multiplayer mod, UITools, a dedicated server and a trusted VPN such as Radmin VPN. A user reported dependency and scene-unload errors on Windows 7 with the upstream prebuilt client; an alternative client build is available for testing, but is not yet verified in gameplay. A VPN cannot guarantee low network latency. Back up worlds first.
 
 ---
 
