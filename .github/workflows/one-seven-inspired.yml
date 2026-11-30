@@ -50,7 +50,7 @@ jobs:
         run: |
           try {
             $csc = "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-            $compileOutput = @(& $csc /nologo /target:exe "/out:$env:RUNNER_TEMP/MusicTest.exe" inspired17/music/SpaceMelody.cs inspired17/music/TestMelody.cs 2>&1)
+            $compileOutput = @(& $csc /nologo /target:exe "/out:$env:RUNNER_TEMP/MusicTest.exe" inspired17\music\SpaceMelody.cs inspired17\music\TestMelody.cs 2>&1)
             if ($LASTEXITCODE -ne 0) { throw ('Music test compilation failed: ' + ($compileOutput -join ' ')) }
             & "$env:RUNNER_TEMP/MusicTest.exe"
             if ($LASTEXITCODE -ne 0) { throw 'Music generation test failed.' }
@@ -58,7 +58,7 @@ jobs:
             $refs = @('mscorlib.dll','System.dll','System.Core.dll','netstandard.dll','Assembly-CSharp.dll','Assembly-CSharp-firstpass.dll','UnityEngine.dll','UnityEngine.CoreModule.dll','UnityEngine.AudioModule.dll','UnityEngine.InputLegacyModule.dll')
             $args = @('/nologo','/noconfig','/target:library','/optimize+','/nostdlib+',"/out:$env:RUNNER_TEMP/InspiredSpaceMusic.dll")
             foreach ($ref in $refs) { $args += '/reference:' + (Join-Path $managed $ref) }
-            $args += 'inspired17/music/SpaceMelody.cs', 'inspired17/music/SpaceMusic.cs'
+            $args += 'inspired17\music\SpaceMelody.cs', 'inspired17\music\SpaceMusic.cs'
             $compileOutput = @(& $csc @args 2>&1)
             if ($LASTEXITCODE -ne 0) { throw ('Music mod compilation failed: ' + ($compileOutput -join ' ')) }
           } catch { Write-Host "::error::Music build failed: $($_.Exception.Message)"; exit 1 }
