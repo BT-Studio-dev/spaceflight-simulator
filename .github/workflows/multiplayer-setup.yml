@@ -1,0 +1,43 @@
+name: Build Experimental Multiplayer Setup ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'multiplayer/**'
+      - '.github/scripts/test-multiplayer-setup.ps1'
+      - '.github/workflows/multiplayer-setup.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Test and package multiplayer setup
+    runs-on: windows-2022
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Test installer and dedicated server on Windows
+        shell: powershell
+        run: ./.github/scripts/test-multiplayer-setup.ps1
+      - name: Package setup scripts and instructions
+        shell: powershell
+        run: |
+          Compress-Archive -Path multiplayer -DestinationPath SFS-Experimental-Multiplayer-Setup.zip
+          $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $PWD 'SFS-Experimental-Multiplayer-Setup.zip'))
+          try {
+            $files = @($zip.Entries | ForEach-Object { $_.FullName.Replace('\', '/') } | Where-Object { -not $_.EndsWith('/') } | Sort-Object)
+            $expected = @('multiplayer/Install-Multiplayer.ps1', 'multiplayer/README.md', 'multiplayer/Start-Server.ps1') | Sort-Object
+            if (Compare-Object $expected $files) { throw "Unexpected archive contents: $($files -join ', ')" }
+          } finally { $zip.Dispose() }
+          Get-FileHash SFS-Experimental-Multiplayer-Setup.zip -Algorithm SHA256 | Format-List
+      - name: Upload downloadable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: SFS-Experimental-Multiplayer-Setup
+          path: SFS-Experimental-Multiplayer-Setup.zip
+          if-no-files-found: error
+          retention-days: 90

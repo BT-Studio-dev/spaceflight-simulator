@@ -62,6 +62,12 @@ Built from [`rust_fps_booster/`](rust_fps_booster/) in `#![no_std]` + `#![no_mai
 
 ---
 
+## Optional multiplayer over a VPN
+
+An **experimental** third-party multiplayer setup for up to four connected players and in-game text chat is available in [`multiplayer/README.md`](multiplayer/README.md). It requires separate installation of the multiplayer mod, UITools, a dedicated server and a trusted VPN such as Radmin VPN. This integration is not yet tested with this patched game build or Windows 7; a VPN cannot guarantee low network latency. Back up worlds first.
+
+---
+
 ## Repository Layout
 
 - `SFS_Win7_FPS_Booster.exe` — Compiled native Rust Win 7 / 10 / 11 (x64) old-to-new GPU 144-FPS booster & launcher

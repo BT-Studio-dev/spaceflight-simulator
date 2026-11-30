@@ -1,0 +1,9 @@
+# Locally downloaded third-party server, configuration, and world saves.
+/multiplayer/server/
+# Optional, locally installed third-party client binaries.
+/Mods/Multiplayer.dll
+/Mods/Lidgren.Network.dll
+/Mods/UITools.dll
+
+# Generated download for the optional setup.
+/SFS-Experimental-Multiplayer-Setup.zip
