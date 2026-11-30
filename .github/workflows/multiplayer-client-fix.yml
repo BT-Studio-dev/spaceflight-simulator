@@ -28,18 +28,23 @@ jobs:
       - name: Verify the built client references game Harmony and package
         shell: powershell
         run: |
-          $dir = 'multiplayer/client-source/Mod/bin/Release/net48'
-          $client = Join-Path $dir 'Multiplayer.dll'
-          $a = [Reflection.Assembly]::ReflectionOnlyLoadFrom((Resolve-Path $client).Path)
-          $refs = $a.GetReferencedAssemblies()
-          foreach ($ref in $refs) { Write-Host "::notice::Client reference $($ref.FullName)" }
-          if ($refs | Where-Object { $_.Name -eq 'MonoMod.Backports' }) { throw 'Built client unexpectedly references MonoMod.Backports directly' }
-          New-Item -ItemType Directory -Force 'client-fix' | Out-Null
-          Copy-Item $client 'client-fix/Multiplayer.dll'
-          Copy-Item (Join-Path $dir 'Lidgren.Network.dll') 'client-fix/Lidgren.Network.dll'
-          Copy-Item multiplayer/client-source/LICENSE 'client-fix/LICENSE.txt'
-          Copy-Item multiplayer/client-source/UPSTREAM.md 'client-fix/SOURCE.md'
-          Compress-Archive -Path client-fix/* -DestinationPath SFS-Experimental-Multiplayer-Client-Fix.zip
+          try {
+            $dir = 'multiplayer/client-source/Mod/bin/Release/net48'
+            $client = Join-Path $dir 'Multiplayer.dll'
+            $a = [Reflection.Assembly]::ReflectionOnlyLoadFrom((Resolve-Path $client).Path)
+            $refs = $a.GetReferencedAssemblies()
+            foreach ($ref in $refs) { Write-Host "::warning::Client reference $($ref.FullName)" }
+            if ($refs | Where-Object { $_.Name -eq 'MonoMod.Backports' }) { throw 'Built client unexpectedly references MonoMod.Backports directly' }
+            New-Item -ItemType Directory -Force 'client-fix' | Out-Null
+            Copy-Item $client 'client-fix/Multiplayer.dll'
+            Copy-Item (Join-Path $dir 'Lidgren.Network.dll') 'client-fix/Lidgren.Network.dll'
+            Copy-Item multiplayer/client-source/LICENSE 'client-fix/LICENSE.txt'
+            Copy-Item multiplayer/client-source/UPSTREAM.md 'client-fix/SOURCE.md'
+            Compress-Archive -Path client-fix/* -DestinationPath SFS-Experimental-Multiplayer-Client-Fix.zip
+          } catch {
+            Write-Host "::error::Packaging failure: $($_.Exception.ToString().Replace("`r", ' ').Replace("`n", ' '))"
+            throw
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: SFS-Experimental-Multiplayer-Client-Fix
