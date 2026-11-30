@@ -1,0 +1,47 @@
+SPACEFLIGHT SIMULATOR 1.6.00.16 + EXPERIMENTAL MULTIPLAYER
+
+This package contains the patched game, the independent SFS Multiplayer client,
+UITools, Lidgren.Network and the upstream dedicated server. Radmin VPN is NOT
+included. All players need matching game and multiplayer versions.
+
+The new chat cooldown fix and four-player gameplay have not been verified on
+Windows 7. Back up existing worlds and test with a NEW world first. This is an
+experimental third-party mod, not an official feature or guarantee of low ping.
+
+HOST:
+1. Extract the whole ZIP to a new writable folder, e.g. C:\SFS-Multiplayer.
+2. Install and join a private network in Radmin VPN, or use a trusted LAN.
+3. Double-click Start-Multiplayer-Server.cmd. On first use, choose a NEW
+   server password (8-64 letters/numbers); do not reuse important passwords.
+   The password is stored in plaintext and the upstream server can display it
+   in its window/logs. Never share its config, output, or screenshots.
+4. First launch of the server asks world difficulty (0 for normal), then
+   whether to configure cheats (n for no). Keep its window open. Wait for it
+   to say listening; normally the port is UDP 9806. The server may select a
+   later port if 9806 is busy: check its log without sharing the password.
+5. Start SFS_Win7_FPS_Booster.exe. In Mod Loader, enable UI Tools and SFS
+   Multiplayer if needed. Enter Multiplayer in the main menu; the host uses
+   127.0.0.1 as the address, actual port, a name, and the server password.
+   If you use the in-game Open to LAN host button instead, the four-player
+   limit from the dedicated server config DOES NOT apply.
+6. Invite up to three friends. They must use the same package and join the same
+   private VPN network. In the game's Multiplayer menu they enter the HOST's
+   Radmin VPN IPv4 address, actual port, own name, and the server password.
+7. Restrict the host Windows Firewall UDP allow rule to trusted VPN peers.
+   The server binds network interfaces, not only the VPN. Don't forward the
+   port on your router or expose the server publicly. Radmin is not a magic
+   lag fix. Don't share VPN or server passwords in screenshots.
+
+The dedicated server's Multiplayer.cfg sets maxConnections=4, including the
+host when joined. Start-Multiplayer-Server.cmd checks the limit and password
+before starting; running Server.exe directly can bypass those checks. World
+saves are in SFS_Multiplayer_Server\World; stop the server before backing up.
+The in-game host option is a different server and has a different player limit.
+
+THIRD-PARTY COMPONENTS
+- SFS Multiplayer client/server v0.5.0 by SFSPlayer-sys and contributors,
+  GPL-3.0: https://github.com/SFSPlayer-sys/Spaceflight-Simulator-MultiplayerMod
+  Modified client sources and license are in multiplayer\client-source.
+- UITools v1.1.6.1 by cucumber-sp: https://github.com/cucumber-sp/UITools
+- Lidgren.Network: https://github.com/lidgren/lidgren-network-gen3
+Radmin VPN is a separate product and is not bundled or controlled by this ZIP.
