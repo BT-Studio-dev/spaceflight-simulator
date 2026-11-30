@@ -2,6 +2,11 @@ name: Publish experimental multiplayer release
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - 'arena/1ae5a14f-spaceflight-simulator-1-6-0-0'
+    paths:
+      - '.github/workflows/publish-experimental-multiplayer.yml'
 
 permissions:
   actions: read
