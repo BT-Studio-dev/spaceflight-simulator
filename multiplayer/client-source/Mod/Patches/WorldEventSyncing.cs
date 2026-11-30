@@ -404,8 +404,6 @@ namespace MultiplayerSFS.Mod.Patches
                         yield return new CodeInstruction(OpCodes.Brfalse, label_multiplayerStart);
                         // * Call `LocalManager.Update()` to process main thread actions.
                         yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(LocalManager), nameof(LocalManager.Update)));
-                        // * Call `ChatWindow.Update()` to process main thread actions.
-                        yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ChatWindow), nameof(ChatWindow.Update)));
                         // * Load `ClientManager.world.WorldTime`.
                         yield return new CodeInstruction(OpCodes.Ldsfld, AccessTools.Field(typeof(ClientManager), nameof(ClientManager.world)));
                         yield return new CodeInstruction(OpCodes.Callvirt, AccessTools.PropertyGetter(typeof(WorldState), nameof(WorldState.WorldTime)));

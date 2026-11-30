@@ -71,6 +71,9 @@ namespace MultiplayerSFS.Mod
             }
 
             holder_window = Builder.CreateHolder(Builder.SceneToAttach.CurrentScene, "Multiplayer SFS - Chat Window Holder");
+            // A chat window exists in build and hub scenes too, where WorldTime.Update
+            // does not run. Drain the cooldown queue on Unity's main thread in every scene.
+            holder_window.AddComponent<ChatWindowUpdateDriver>();
 
             window = UIToolsBuilder.CreateClosableWindow
             (
@@ -227,13 +230,16 @@ namespace MultiplayerSFS.Mod
         }
 
         private static System.Collections.Queue mainThreadActions = new System.Collections.Queue();
-        private static object mainThreadActionsLock = new object();        private static double cooldownSeconds = 0;
+        private static object mainThreadActionsLock = new object();
+        private static double cooldownSeconds = 0;
+        private static int cooldownGeneration;
 
         public static void CreateCooldownTimer(double cooldown)
         {
             if (cooldownTimer == null && cooldown > 0)
             {
                 cooldownSeconds = cooldown;
+                int generation = ++cooldownGeneration;
                 cooldownTimer = new Timer()
                 {
                     Interval = 1000 * cooldown,
@@ -243,7 +249,11 @@ namespace MultiplayerSFS.Mod
                 {
                     lock (mainThreadActionsLock)
                     {
-                        mainThreadActions.Enqueue(new System.Action(() => ChangeCooldownStatus(true)));
+                        mainThreadActions.Enqueue(new System.Action(() =>
+                        {
+                            // Ignore an elapsed event from a disconnected session.
+                            if (generation == cooldownGeneration) ChangeCooldownStatus(true);
+                        }));
                     }
                 };
             }
@@ -277,11 +287,15 @@ namespace MultiplayerSFS.Mod
 
         public static void DestroyCooldownTimer()
         {
+            // Invalidate already-queued callbacks and reset a red input on disconnect.
+            ++cooldownGeneration;
             if (cooldownTimer != null)
             {
                 cooldownTimer.Dispose();
                 cooldownTimer = null;
             }
+            lock (mainThreadActionsLock) { mainThreadActions.Clear(); }
+            ChangeCooldownStatus(true);
         }
 
         public static void ChangeCooldownStatus(bool canSend)
@@ -336,6 +350,15 @@ namespace MultiplayerSFS.Mod
                     new Traverse(rocket.rocket.mapIcon).Method("UpdateAlpha").GetValue();//
                 }
             }
+        }
+    }
+
+    // Owned by the chat holder, so one updater exists in whichever scene displays chat.
+    public sealed class ChatWindowUpdateDriver : MonoBehaviour
+    {
+        private void Update()
+        {
+            ChatWindow.Update();
         }
     }
 
