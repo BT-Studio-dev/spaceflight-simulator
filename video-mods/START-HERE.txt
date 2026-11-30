@@ -1,0 +1,33 @@
+AUTOLAND / MOREPARTS - VIDEO MOD FOR SFS 1.6
+
+This is the third-party MoreParts Mod v5.3.0 by 105-Code / dani0105.
+The author added the AutoLand computer in v5.2.0. The pack adds other parts too.
+Source and releases: https://github.com/105-Code/MorePartsMod/releases
+License: see MOREPARTS-LICENSE.txt.
+
+INSTALL
+1. Back up your saves and blueprints. Close Spaceflight Simulator.
+2. Open your game folder, then Mods\Custom_Assets\Parts. If you use a
+   different installation, open Mods from the game's Mod Loader to find it.
+3. Copy moreparts.pack into that Parts folder. Do NOT put it in the code-mod
+   folder or extract the .pack file. Avoid duplicate versions of MoreParts.
+4. Start the game and look for the MoreParts parts, including AutoLand, in the
+   build screen. Place its computer on a test rocket and test in a NEW world.
+
+The author describes this as a Steam PC pack; operation with this portable game,
+Windows 7 and the experimental multiplayer mod has not been verified. Players
+should install the same mods for multiplayer, but sync is not guaranteed.
+Automatic landing is not guaranteed; test safely with disposable rockets.
+
+OTHER MODS LISTED IN THE VIDEO (not included in this ZIP)
+- PicoSpace engines, lander engines and boosters (the creator controls the
+  download; page says name your own price):
+  https://picospace-industries.itch.io/sfs-semi-realistic-engines-and-booster-packs
+- The PicoSpace page says some parts require the Electricity pack:
+  https://github.com/VerdiX094/sfs-electricity/releases
+- BR-Apollo by Brioche:
+  https://github.com/briocherockets/BR-Apollo/releases
+Install each separately only after reading its creator's directions. Their
+compatibility with this specific game, Windows 7 and multiplayer is untested.
+
+Video: https://www.youtube.com/watch?v=g2CiZTUesRM
