@@ -7,3 +7,8 @@
 
 # Generated download for the optional setup.
 /SFS-Experimental-Multiplayer-Setup.zip
+
+# Local startup reports.
+/SFS-Diagnostics.txt
+/SFS-Player.log
+/SFS-Win7-Startup-Diagnostics.zip

@@ -1,0 +1,38 @@
+name: Build SFS Startup Diagnostics
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'diagnostics/**'
+      - '.github/workflows/startup-diagnostics.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check PowerShell parser and test against packaged game files
+        shell: powershell
+        run: |
+          $errors = $null; $tokens = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'diagnostics/Diagnose_SFS_Win7.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count) { throw ($errors -join "`n") }
+          Copy-Item diagnostics/Diagnose_SFS_Win7.ps1 .
+          & .\Diagnose_SFS_Win7.ps1
+          $report = Get-Content SFS-Diagnostics.txt -Raw
+          if ($report -match '(MISSING:|DIFFERENT:|UNREADABLE:|Diagnostic error:)') { throw 'File diagnostics failed' }
+          if ($report -notmatch 'Native Mono test: SUCCESS') { throw 'Mono DLL did not load on the test runner' }
+      - name: Package diagnostic tools
+        shell: powershell
+        run: |
+          Compress-Archive -Path diagnostics/* -DestinationPath SFS-Win7-Startup-Diagnostics.zip
+          Get-FileHash SFS-Win7-Startup-Diagnostics.zip -Algorithm SHA256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SFS-Win7-Startup-Diagnostics
+          path: SFS-Win7-Startup-Diagnostics.zip
+          if-no-files-found: error
+          retention-days: 90

@@ -11,8 +11,8 @@ permissions:
 
 jobs:
   build-rust-win7-booster:
-    # A setup-only run must not rebuild or overwrite the published game release.
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[multiplayer-setup-only]')
+    # Setup/diagnostics-only runs must not overwrite the published game release.
+    if: github.event_name != 'push' || (!contains(github.event.head_commit.message, '[multiplayer-setup-only]') && !contains(github.event.head_commit.message, '[diagnostics-only]'))
     name: Build Native Rust Windows 7 x64 144-FPS Booster
     runs-on: windows-2022
 
