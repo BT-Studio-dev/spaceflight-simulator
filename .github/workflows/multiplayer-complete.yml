@@ -24,7 +24,7 @@ jobs:
           Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/cucumber-sp/UITools/releases/download/v1.1.6.1/UITools.dll' -OutFile "$env:RUNNER_TEMP/sfs-deps/UITools.dll"
           if ((Get-Item "$env:RUNNER_TEMP/sfs-deps/UITools.dll").Length -ne 45056) { throw 'Unexpected UI Tools DLL size.' }
           $uiHash = (Get-FileHash -Algorithm SHA256 "$env:RUNNER_TEMP/sfs-deps/UITools.dll").Hash
-          Write-Host "::warning::UITools v1.1.6.1 SHA256 $uiHash"
+          if ($uiHash -ne '6079B61A2A9256A6055387DCCBB370A97E9857547AEA7E77C757CF94185819A7') { throw 'UI Tools checksum mismatch.' }
           Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/SFSPlayer-sys/Spaceflight-Simulator-MultiplayerMod/releases/download/v0.5.0/Server-Windows-x64-SelfContained.zip' -OutFile "$env:RUNNER_TEMP/sfs-deps/server.zip"
           if ((Get-FileHash -Algorithm SHA256 "$env:RUNNER_TEMP/sfs-deps/server.zip").Hash -ne 'b9e1faa3ca5749c10fd648fa79d77b9f728c31786261cb1aa54c58f2401a4ce4') { throw 'Server download checksum mismatch.' }
       - name: Compile experimental multiplayer client
@@ -48,24 +48,30 @@ jobs:
       - name: Test four-player server setup without changing user data
         shell: powershell
         run: |
-          $testRoot = Join-Path $env:RUNNER_TEMP 'sfs-bundle-test'
-          New-Item -ItemType Directory "$testRoot/SFS_Multiplayer_Server" -Force | Out-Null
-          Copy-Item multiplayer/bundle/Start-Multiplayer-Server.ps1 $testRoot
-          New-Item -ItemType File "$testRoot/SFS_Multiplayer_Server/Server.exe" -Force | Out-Null
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$testRoot/Start-Multiplayer-Server.ps1" -PrepareOnly -TestPassword 'CiOnly123456'
-          if ($LASTEXITCODE -ne 0) { throw 'First-time config test failed.' }
-          $config = "$testRoot/SFS_Multiplayer_Server/Multiplayer.cfg"
-          $text = Get-Content $config -Raw
-          if ($text -notmatch '(?m)^maxConnections=4\r?$' -or $text -notmatch '(?m)^adminPassword=\r?$') { throw 'Missing required safe defaults.' }
-          $before = (Get-FileHash $config).Hash
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$testRoot/Start-Multiplayer-Server.ps1" -PrepareOnly -TestPassword 'Ignored123456'
-          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $config).Hash -ne $before) { throw 'Existing settings were changed.' }
-          (Get-Content $config) -replace '^maxConnections=4$', 'maxConnections=5' | Set-Content $config -Encoding ASCII
-          $ErrorActionPreference = 'Continue'
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$testRoot/Start-Multiplayer-Server.ps1" -PrepareOnly -TestPassword 'Ignored123456' 2>&1 | Out-Null
-          $negativeExit = $LASTEXITCODE
-          $ErrorActionPreference = 'Stop'
-          if ($negativeExit -eq 0) { throw 'Invalid player limit was accepted.' }
+          try {
+            $testRoot = Join-Path $env:RUNNER_TEMP 'sfs-bundle-test'
+            New-Item -ItemType Directory "$testRoot/SFS_Multiplayer_Server" -Force | Out-Null
+            Copy-Item multiplayer/bundle/Start-Multiplayer-Server.ps1 $testRoot
+            New-Item -ItemType File "$testRoot/SFS_Multiplayer_Server/Server.exe" -Force | Out-Null
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$testRoot/Start-Multiplayer-Server.ps1" -PrepareOnly -TestPassword 'CiOnly123456'
+            if ($LASTEXITCODE -ne 0) { throw 'First-time config test failed.' }
+            $config = "$testRoot/SFS_Multiplayer_Server/Multiplayer.cfg"
+            $text = Get-Content $config -Raw
+            if ($text -notmatch '(?m)^maxConnections=4\r?$' -or $text -notmatch '(?m)^adminPassword=\r?$') { throw 'Missing required safe defaults.' }
+            $before = (Get-FileHash $config).Hash
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$testRoot/Start-Multiplayer-Server.ps1" -PrepareOnly -TestPassword 'Ignored123456'
+            if ($LASTEXITCODE -ne 0 -or (Get-FileHash $config).Hash -ne $before) { throw 'Existing settings were changed.' }
+            (Get-Content $config) -replace '^maxConnections=4$', 'maxConnections=5' | Set-Content $config -Encoding ASCII
+            $ErrorActionPreference = 'Continue'
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$testRoot/Start-Multiplayer-Server.ps1" -PrepareOnly -TestPassword 'Ignored123456' 2>&1 | Out-Null
+            $negativeExit = $LASTEXITCODE
+            $ErrorActionPreference = 'Stop'
+            if ($negativeExit -eq 0) { throw 'Invalid player limit was accepted.' }
+            exit 0
+          } catch {
+            Write-Host "::error::Server setup test failed: $($_.Exception.Message)"
+            exit 1
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: multiplayer-bundle-build-inputs
