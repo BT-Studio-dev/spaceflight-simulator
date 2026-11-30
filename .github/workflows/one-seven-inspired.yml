@@ -45,6 +45,23 @@ jobs:
             try { & "$root/Add-Custom-Color.ps1" -Hex '../unsafe' } catch { $failed = $true }
             if (-not $failed) { throw 'Invalid input accepted.' }
           } catch { Write-Host "::error::Test failed: $($_.Exception.Message)"; exit 1 }
+      - name: Compile and test original ambient music mod
+        shell: powershell
+        run: |
+          try {
+            $csc = "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+            & $csc /nologo /target:exe "/out:$env:RUNNER_TEMP/MusicTest.exe" inspired17/music/SpaceMelody.cs inspired17/music/TestMelody.cs
+            if ($LASTEXITCODE -ne 0) { throw 'Music test compilation failed.' }
+            & "$env:RUNNER_TEMP/MusicTest.exe"
+            if ($LASTEXITCODE -ne 0) { throw 'Music generation test failed.' }
+            $managed = (Resolve-Path 'Spaceflight Simulator_Data/Managed').Path
+            $refs = @('mscorlib.dll','System.dll','System.Core.dll','netstandard.dll','Assembly-CSharp.dll','Assembly-CSharp-firstpass.dll','UnityEngine.dll','UnityEngine.CoreModule.dll','UnityEngine.AudioModule.dll','UnityEngine.InputLegacyModule.dll')
+            $args = @('/nologo','/noconfig','/target:library','/optimize+','/nostdlib+',"/out:$env:RUNNER_TEMP/InspiredSpaceMusic.dll")
+            foreach ($ref in $refs) { $args += '/reference:' + (Join-Path $managed $ref) }
+            $args += 'inspired17/music/SpaceMelody.cs', 'inspired17/music/SpaceMusic.cs'
+            & $csc @args
+            if ($LASTEXITCODE -ne 0) { throw 'Music mod compilation failed.' }
+          } catch { Write-Host "::error::Music build failed: $($_.Exception.Message)"; exit 1 }
       - name: Download pinned part editor and create add-on ZIP
         shell: powershell
         run: |
@@ -53,7 +70,9 @@ jobs:
           $dll = "$out/Mods/SFSPartEditor/SFSPartEditor.dll"
           Invoke-WebRequest -UseBasicParsing 'https://github.com/nikadxxdxgod/SFS-part-editor-mod/releases/download/v1.3.0/SFSPartEditor.dll' -OutFile $dll
           if ((Get-FileHash -Algorithm SHA256 $dll).Hash -ne 'ae78cc82fc603ee739bc3a32aa969ab891bfef3d7b2c67aa6a75c4ab18973bbe') { throw 'Part Editor checksum mismatch.' }
-          Copy-Item inspired17/* "$out/"
+          New-Item -ItemType Directory "$out/Mods/InspiredSpaceMusic" -Force | Out-Null
+          Copy-Item "$env:RUNNER_TEMP/InspiredSpaceMusic.dll" "$out/Mods/InspiredSpaceMusic/"
+          Copy-Item inspired17/*.txt, inspired17/*.cmd, inspired17/*.ps1 "$out/"
           Compress-Archive -Path "$out/*" -DestinationPath 'SFS-1.6-Unofficial-1.7-Inspired-Tools.zip'
           (Get-FileHash -Algorithm SHA256 'SFS-1.6-Unofficial-1.7-Inspired-Tools.zip').Hash | Set-Content 'SFS-1.6-Unofficial-1.7-Inspired-Tools.zip.sha256'
       - uses: actions/upload-artifact@v4

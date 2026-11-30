@@ -17,6 +17,12 @@ The mod was built for SFS 1.6.00.16. It has not been tested with this package,
 Windows 7 or multiplayer. Source: https://github.com/nikadxxdxgod/SFS-part-editor-mod
 See SFS-Part-Editor-LICENSE.txt for its license.
 
+ORIGINAL AMBIENT SPACE MUSIC (optional mod)
+Enable Inspired Space Music in Mod Loader. Press F8 to start/stop the original
+instrumental loop; F9 cycles three volume levels. It starts off by default.
+If it overlaps the game music, lower the game's own music volume in Settings.
+This mod and its keyboard shortcuts have not yet been tested in the game.
+
 CUSTOM COLOR (experimental texture pack generator)
 1. Close the game completely.
 2. Double-click Add-Custom-Color.cmd in the game folder.
