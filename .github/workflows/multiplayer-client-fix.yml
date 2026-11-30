@@ -29,9 +29,11 @@ jobs:
         shell: powershell
         run: |
           try {
-            $dir = 'multiplayer/client-source/Mod/bin/Release/net48'
-            $client = Join-Path $dir 'Multiplayer.dll'
-            $a = [Reflection.Assembly]::ReflectionOnlyLoadFrom((Resolve-Path $client).Path)
+            $matches = @(Get-ChildItem -Path 'multiplayer/client-source/Mod/bin/Release' -Filter 'Multiplayer.dll' -File -Recurse)
+            if ($matches.Count -ne 1) { throw "Expected one built Multiplayer.dll; found $($matches.Count)." }
+            $client = $matches[0].FullName
+            $dir = $matches[0].Directory.FullName
+            $a = [Reflection.Assembly]::ReflectionOnlyLoadFrom($client)
             $refs = $a.GetReferencedAssemblies()
             foreach ($ref in $refs) { Write-Host "::warning::Client reference $($ref.FullName)" }
             if ($refs | Where-Object { $_.Name -eq 'MonoMod.Backports' }) { throw 'Built client unexpectedly references MonoMod.Backports directly' }
