@@ -1,0 +1,48 @@
+name: Build Experimental Multiplayer Client Fix
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    paths:
+      - 'multiplayer/client-source/**'
+      - '.github/workflows/multiplayer-client-fix.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch required UI Tools build reference
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/uitools" | Out-Null
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/cucumber-sp/UITools/releases/download/v1.1.6.1/UITools.dll' -OutFile "$env:RUNNER_TEMP/uitools/UITools.dll"
+      - name: Build client against the game in this repository
+        shell: powershell
+        run: |
+          $gameDir = (Resolve-Path 'Spaceflight Simulator_Data/Managed').Path
+          $uiDir = (Resolve-Path "$env:RUNNER_TEMP/uitools").Path
+          dotnet build multiplayer/client-source/Mod/Multiplayer.csproj -c Release -p:GameManagedDir="$gameDir" -p:UitoolsDir="$uiDir"
+          if ($LASTEXITCODE -ne 0) { throw "Client build failed ($LASTEXITCODE)" }
+      - name: Verify the built client references game Harmony and package
+        shell: powershell
+        run: |
+          $dir = 'multiplayer/client-source/Mod/bin/Release/net48'
+          $client = Join-Path $dir 'Multiplayer.dll'
+          $a = [Reflection.Assembly]::ReflectionOnlyLoadFrom((Resolve-Path $client).Path)
+          $refs = $a.GetReferencedAssemblies()
+          foreach ($ref in $refs) { Write-Host "::notice::Client reference $($ref.FullName)" }
+          if ($refs | Where-Object { $_.Name -eq 'MonoMod.Backports' }) { throw 'Built client unexpectedly references MonoMod.Backports directly' }
+          New-Item -ItemType Directory -Force 'client-fix' | Out-Null
+          Copy-Item $client 'client-fix/Multiplayer.dll'
+          Copy-Item (Join-Path $dir 'Lidgren.Network.dll') 'client-fix/Lidgren.Network.dll'
+          Copy-Item multiplayer/client-source/LICENSE 'client-fix/LICENSE.txt'
+          Copy-Item multiplayer/client-source/UPSTREAM.md 'client-fix/SOURCE.md'
+          Compress-Archive -Path client-fix/* -DestinationPath SFS-Experimental-Multiplayer-Client-Fix.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SFS-Experimental-Multiplayer-Client-Fix
+          path: SFS-Experimental-Multiplayer-Client-Fix.zip
+          if-no-files-found: error
+          retention-days: 90

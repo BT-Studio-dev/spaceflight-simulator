@@ -12,3 +12,6 @@
 /SFS-Diagnostics.txt
 /SFS-Player.log
 /SFS-Win7-Startup-Diagnostics.zip
+# Local .NET multiplayer builds.
+/multiplayer/client-source/**/bin/
+/multiplayer/client-source/**/obj/

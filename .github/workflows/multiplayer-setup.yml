@@ -26,7 +26,12 @@ jobs:
       - name: Package setup scripts and instructions
         shell: powershell
         run: |
-          Compress-Archive -Path multiplayer -DestinationPath SFS-Experimental-Multiplayer-Setup.zip
+          $stage = Join-Path $env:RUNNER_TEMP 'sfs-setup-package/multiplayer'
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          foreach ($name in @('README.md', 'Install-Multiplayer.ps1', 'Start-Server.ps1')) {
+            Copy-Item -LiteralPath (Join-Path 'multiplayer' $name) -Destination $stage
+          }
+          Compress-Archive -Path $stage -DestinationPath SFS-Experimental-Multiplayer-Setup.zip
           $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $PWD 'SFS-Experimental-Multiplayer-Setup.zip'))
           try {
             $files = @($zip.Entries | ForEach-Object { $_.FullName.Replace('\', '/') } | Where-Object { -not $_.EndsWith('/') } | Sort-Object)
