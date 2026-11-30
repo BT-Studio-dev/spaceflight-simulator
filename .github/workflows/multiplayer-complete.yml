@@ -19,6 +19,8 @@ jobs:
         shell: powershell
         run: |
           New-Item -ItemType Directory "$env:RUNNER_TEMP/sfs-deps" -Force | Out-Null
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/BT-Studio-dev/spaceflight-simulator/releases/download/r/SFS-1.6.00.16-Windows7-x64-Complete.zip' -OutFile "$env:RUNNER_TEMP/sfs-deps/game.zip"
+          if ((Get-FileHash -Algorithm SHA256 "$env:RUNNER_TEMP/sfs-deps/game.zip").Hash -ne '0c2040332dfbd13589db8f4de3cd8802b072b9d9f14e338d173cd11ebd6b938c') { throw 'Patched game release checksum mismatch.' }
           Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/cucumber-sp/UITools/releases/download/v1.1.6.1/UITools.dll' -OutFile "$env:RUNNER_TEMP/sfs-deps/UITools.dll"
           if ((Get-Item "$env:RUNNER_TEMP/sfs-deps/UITools.dll").Length -ne 45056) { throw 'Unexpected UI Tools DLL size.' }
           $uiHash = (Get-FileHash -Algorithm SHA256 "$env:RUNNER_TEMP/sfs-deps/UITools.dll").Hash
@@ -42,6 +44,7 @@ jobs:
           Copy-Item (Join-Path $files[0].Directory.FullName 'Lidgren.Network.dll') "$out/Lidgren.Network.dll"
           Copy-Item "$env:RUNNER_TEMP/sfs-deps/UITools.dll" "$out/UITools.dll"
           Copy-Item "$env:RUNNER_TEMP/sfs-deps/server.zip" "$out/server.zip"
+          Copy-Item "$env:RUNNER_TEMP/sfs-deps/game.zip" "$out/game.zip"
       - name: Test four-player server setup without changing user data
         shell: powershell
         run: |
@@ -84,7 +87,24 @@ jobs:
           set -euo pipefail
           root='/tmp/sfs-package/SFS-1.6-Multiplayer-Experimental'
           mkdir -p "$root"
-          rsync -a --exclude='.git/' --exclude='.github/' --exclude='.gitignore' ./ "$root/"
+          python3 - "$root" <<'PY'
+          import pathlib, shutil, sys, zipfile
+          root = pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile('/tmp/sfs-deps/game.zip') as archive:
+              for item in archive.infolist():
+                  path = pathlib.PurePosixPath(item.filename.replace('\\', '/'))
+                  if path.is_absolute() or '..' in path.parts:
+                      raise ValueError('Unsafe game archive path')
+                  if len(path.parts) < 2 or item.is_dir():
+                      continue
+                  dest = root.joinpath(*path.parts[1:])
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  with archive.open(item) as source, dest.open('wb') as output:
+                      shutil.copyfileobj(source, output)
+          PY
+          mkdir -p "$root/multiplayer"
+          rm -rf "$root/multiplayer/client-source"
+          cp -a multiplayer/client-source "$root/multiplayer/client-source"
           mkdir -p "$root/Mods/Multiplayer" "$root/Mods/UITools" "$root/SFS_Multiplayer_Server"
           cp /tmp/sfs-deps/Multiplayer.dll "$root/Mods/Multiplayer/Multiplayer.dll"
           cp /tmp/sfs-deps/UITools.dll "$root/Mods/UITools/UITools.dll"
