@@ -101,6 +101,7 @@ namespace MultiplayerSFS.Mod
                 if (!value)
                 {
                     ChatWindow.DestroyCooldownTimer();
+                    TimeWarpVoting.Reset();
                 }
             };
         }

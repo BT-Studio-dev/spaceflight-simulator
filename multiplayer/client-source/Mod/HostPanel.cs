@@ -109,6 +109,8 @@ namespace MultiplayerSFS.Mod
                 }
             );
 
+            input_serverPassword.field.contentType = TMPro.TMP_InputField.ContentType.Password;
+            input_serverPassword.field.ForceLabelUpdate();
             Builder.CreateLabel(settingLabels, 150, 40, text: "Admin Password").TextAlignment = TMPro.TextAlignmentOptions.MidlineLeft;
             input_adminPassword = Builder.CreateTextInput(settingsValues, 300, 40, text: adminPassword,
                 onChange: input =>
@@ -119,6 +121,8 @@ namespace MultiplayerSFS.Mod
                 }
             );
 
+            input_adminPassword.field.contentType = TMPro.TMP_InputField.ContentType.Password;
+            input_adminPassword.field.ForceLabelUpdate();
             Builder.CreateLabel(settingLabels, 150, 40, text: "Block Dup Names").TextAlignment = TMPro.TextAlignmentOptions.MidlineLeft;
             button_blockDuplicate = Builder.CreateButton(settingsValues, 300, 40, text: blockDuplicateNames.ToString(),
                 onClick: () =>

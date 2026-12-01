@@ -21,6 +21,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Disconnect test compilation failed.' }
           & "$env:RUNNER_TEMP\DisconnectMessageTests.exe"
           if ($LASTEXITCODE -ne 0) { throw 'Disconnect tests failed.' }
+      - name: Test join validation and local password redaction
+        shell: powershell
+        run: |
+          $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $compiler /nologo /target:exe "/out:$env:RUNNER_TEMP\JoinValidationTests.exe" multiplayer\client-source\Mod\JoinValidation.cs multiplayer\client-source\tests\JoinValidationTests.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Join test compilation failed.' }
+          & "$env:RUNNER_TEMP\JoinValidationTests.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Join tests failed.' }
       - name: Fetch required UI Tools build reference
         shell: powershell
         run: |

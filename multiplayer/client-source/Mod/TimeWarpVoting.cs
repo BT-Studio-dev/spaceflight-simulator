@@ -164,13 +164,13 @@ namespace MultiplayerSFS.Mod
                 0, 
                 () => 
                 {
-                    if (float.TryParse(inputText, out float scale) && scale >= 0f)
+                    if (float.TryParse(inputText, out float scale) && JoinValidation.TimeScale(scale))
                     {
                         RequestTimeWarp(scale);
                     }
                     else
                     {
-                        MsgDrawer.main.Log("Invalid time scale value");
+                        MsgDrawer.main.Log("Enter a finite time scale of 1 or greater.");
                     }
                 },
                 "Request Timewarp"
@@ -227,6 +227,8 @@ namespace MultiplayerSFS.Mod
         {
             if (isVoting)
                 return; // 已经在投票中
+            // A local selection window must not hide an incoming vote.
+            CloseVoteWindow();
             currentVoteId = packet.VoteId;
             requestedTimeScale = packet.TimeScale;
             requestedPhysicsWarp = packet.PhysicsWarp;
@@ -343,6 +345,7 @@ namespace MultiplayerSFS.Mod
         public static void OnVoteResultReceived(Packet_TimeWarpResult packet)
         {
             isVoting = false;
+            CloseVoteWindow();
             
             if (packet.Approved)
             {

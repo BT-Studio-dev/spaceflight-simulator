@@ -16,8 +16,8 @@ namespace MultiplayerSFS.Mod
     {
         public IPAddress address = IPAddress.Parse("127.0.0.1");
         public int port = 9806;
-        public string username = "DEFAULT_USERNAME";
-        public string password = "DEFAULT_PASSWORD";
+        public string username = "";
+        public string password = "";
     }
 
     public class JoinMenu : BasicMenu
@@ -31,6 +31,7 @@ namespace MultiplayerSFS.Mod
 
         public JoinInfo joinInfo = new JoinInfo();
         Color defaultTextInputColor;
+        bool isJoining;
         TextInput input_address;
         TextInput input_port;
         TextInput input_username;
@@ -135,7 +136,7 @@ namespace MultiplayerSFS.Mod
                 }
             );
 
-            Builder.CreateLabel(settingLabels, 300, 50, text: "Password").TextAlignment = TMPro.TextAlignmentOptions.MidlineLeft;
+            Builder.CreateLabel(settingLabels, 300, 50, text: "Server Password").TextAlignment = TMPro.TextAlignmentOptions.MidlineLeft;
             input_password = Builder.CreateTextInput(settingsValues, 620, 50, text: joinInfo.password,
             onChange: input =>
             {
@@ -143,6 +144,9 @@ namespace MultiplayerSFS.Mod
                     input_password.FieldColor = defaultTextInputColor;
                 }
             );
+
+            input_password.field.contentType = TMPro.TMP_InputField.ContentType.Password;
+            input_password.field.ForceLabelUpdate();
 
             Container backJoinButtons = Builder.CreateContainer(window);
             backJoinButtons.CreateLayoutGroup(Type.Horizontal, childAlignment: TextAnchor.MiddleLeft);
@@ -359,51 +363,59 @@ namespace MultiplayerSFS.Mod
 
         async void CheckAndJoin()
         {
+            if (isJoining) return;
+            isJoining = true;
             try
             {
-                input_address.FieldColor   = defaultTextInputColor;
-                input_port.FieldColor      = defaultTextInputColor;
-                input_username.FieldColor  = defaultTextInputColor;
-                input_password.FieldColor  = defaultTextInputColor;
+                input_address.FieldColor = defaultTextInputColor;
+                input_port.FieldColor = defaultTextInputColor;
+                input_username.FieldColor = defaultTextInputColor;
+                input_password.FieldColor = defaultTextInputColor;
 
-                if (await TryParseAddress(input_address.Text) is null)
+                // Capture the current fields, not possibly stale asynchronous onChange results.
+                string addressText = input_address.Text.Trim();
+                string portText = input_port.Text;
+                string username = input_username.Text.Trim();
+                string password = input_password.Text;
+                IPAddress address = await TryParseAddress(addressText);
+                if (address == null)
                 {
                     input_address.FieldColor = Color.red;
-                    MsgDrawer.main.Log("IP address is invalid");
+                    MsgDrawer.main.Log("Enter the host LAN or VPN IP address.");
                     return;
                 }
-                if (!(int.TryParse(input_port.Text, out int n_port) && n_port > 0))
+                if (!JoinValidation.Port(portText, out int port))
                 {
                     input_port.FieldColor = Color.red;
-                    MsgDrawer.main.Log("Port is invalid");
+                    MsgDrawer.main.Log("Enter a port from 1 to 65535.");
                     return;
                 }
-                if (string.IsNullOrWhiteSpace(input_username.Text))
+                if (!JoinValidation.Username(username))
                 {
                     input_username.FieldColor = Color.red;
-                    MsgDrawer.main.Log("Username cannot be empty");
+                    MsgDrawer.main.Log("Enter your own player name (not DEFAULT_USERNAME).");
                     return;
                 }
+                var target = new JoinInfo { address = address, port = port, username = username, password = password };
                 MsgDrawer.main.Log("Attempting to connect...");
-                
-                await ClientManager.TryConnect(joinInfo);
+                await ClientManager.TryConnect(target);
             }
             catch (Exception e)
             {
                 if (e is AggregateException ae && ae.InnerException is OperationCanceledException)
-                {
                     MsgDrawer.main.Log("");
-                }
                 else
                 {
-                    MsgDrawer.main.Log("An error occured... (Check console)");
+                    MsgDrawer.main.Log("An error occurred. Check the game log.");
                     Debug.LogError(e);
                 }
             }
+            finally { isJoining = false; }
         }
 
         static async Task<IPAddress> TryParseAddress(string input)
         {
+            if (string.IsNullOrWhiteSpace(input)) return null;
             if (IPAddress.TryParse(input, out IPAddress ip))
             {
                 return ip;

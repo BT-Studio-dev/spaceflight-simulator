@@ -208,7 +208,8 @@ namespace MultiplayerSFS.Mod
             {
                 //防玩家发GUI
                 message = message.Replace("#UI_START#", "").Replace("#UI_END#", "");
-                AddMessage(new ChatMessage(message, ClientManager.playerId));
+                // Do not display the admin password in local chat history.
+                AddMessage(new ChatMessage(JoinValidation.SafeLocalChat(message), ClientManager.playerId));
                 if (cooldownTimer != null)
                 {
                     ChangeCooldownStatus(false);

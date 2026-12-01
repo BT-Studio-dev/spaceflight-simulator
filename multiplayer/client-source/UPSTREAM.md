@@ -4,6 +4,10 @@ Derived from [SFSPlayer-sys/Spaceflight-Simulator-MultiplayerMod](https://github
 
 Local changes:
 
+- Join captures the actual entered IP, port, username and password at connection time, validates the port and requires a custom player name. Password fields are visually masked, but this does not encrypt transport or storage.
+- Time-warp UI accepts only finite speeds of at least 1x, closes an open selector for incoming votes, closes completed votes and resets client time state when multiplayer ends. Server-side time-warp problems may remain; the bundled upstream dedicated server is not modified.
+- Admin chat commands hide their arguments in the local chat history. This does not secure the upstream admin protocol, which is unencrypted; use unique disposable passwords over a trusted private network only.
+
 - Guard `LocalManager.DestroyAllLocalRockets` against uninitialized collections during scene unload. This addresses a null-reference exception observed in a user-provided Windows 7 log.
 - Increase the client connection timeout from 5 to 15 seconds and show a sanitized category on disconnect. This is diagnostic and may tolerate short stalls; it is not a verified fix for a specific kick.
 - Drive chat's main-thread cooldown queue from the chat holder in every scene, including build and hub, rather than only from `WorldTime.Update` in flight. Reset cooldown state on disconnect and ignore stale callbacks from prior sessions.
