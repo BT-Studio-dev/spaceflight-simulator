@@ -1,0 +1,68 @@
+name: Publish updated multiplayer complete release
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'arena/1ae5a14f-spaceflight-simulator-1-6-0-0'
+    paths:
+      - '.github/workflows/publish-multiplayer-v2.yml'
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the completed package
+        uses: actions/download-artifact@v4
+        with:
+          name: SFS-1.6.00.16-Experimental-Multiplayer-Windows-x64
+          run-id: 46756251877
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: release-files
+      - name: Verify and publish prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd release-files
+          zip=SFS-1.6.00.16-Experimental-Multiplayer-Windows-x64.zip
+          sha256sum -c "$zip.sha256"
+          unzip -tq "$zip"
+          python3 - "$zip" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              names = z.namelist()
+              required = ('Spaceflight Simulator.exe', 'SFS_Win7_FPS_Booster.exe',
+                          'SFS_Multiplayer_Server/Server.exe', 'Mods/Multiplayer/Multiplayer.dll',
+                          'Mods/UITools/UITools.dll', 'Start-Multiplayer-Server.cmd',
+                          'MULTIPLAYER-START-HERE.txt')
+              for suffix in required:
+                  matches = [x for x in names if x.endswith('/' + suffix)]
+                  if len(matches) != 1: raise ValueError(f'Expected one {suffix}: {matches}')
+              if any(x.endswith('/SFS_Multiplayer_Server/Multiplayer.cfg') for x in names):
+                  raise ValueError('Package must not contain a server password')
+          print('Game, server, launcher and updated mod are present.')
+          PY
+          cat > notes.txt <<'NOTES'
+          ## Updated complete experimental package
+
+          Includes the Spaceflight Simulator 1.6.00.16 game executable and launcher, updated experimental multiplayer client, UITools and Lidgren dependencies, and a dedicated Windows server executable. This is **not** version 1.7. The optional music, part editor and AutoLand downloads are not included.
+
+          The client includes the LAN join validation, masked password field, time-warp UI changes, disconnect diagnostics and the two-click Leave button. Both players should use the same updated package. The existing upstream dedicated server is unchanged. Separate per-player password accounts are **not** included; usernames are not authenticated identities.
+
+          1. Back up your saves and extract the ZIP into a new folder, not over an old installation.
+          2. Read MULTIPLAYER-START-HERE.txt. For a dedicated server, start Start-Multiplayer-Server.cmd; start the game using SFS_Win7_FPS_Booster.exe.
+          3. Friends need the same package and a trusted LAN or separate VPN such as Radmin VPN. Use a new, unique server password. Admin access is disabled by default. Passwords are stored in plaintext and the multiplayer protocol is not encrypted; do not expose it publicly or share logs/screenshots containing secrets.
+
+          The package build, file checks and client unit tests passed. Two-player gameplay, time-warp synchronization, the Leave button and Windows 7 compatibility have not been verified. Unity 6 does not officially support Windows 7. The previous release is unchanged.
+          NOTES
+          gh release create experimental-multiplayer-1.6.00.16-v2 \
+            "$zip" "$zip.sha256" \
+            --target 80e801ac288a94237df98785877399159574ca2b \
+            --title 'SFS 1.6.00.16 — Updated Experimental Multiplayer Complete' \
+            --notes-file notes.txt --prerelease --latest=false
