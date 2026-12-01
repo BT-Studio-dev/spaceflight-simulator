@@ -1,0 +1,80 @@
+name: Build updated multiplayer package with optional performance launchers
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'arena/1ae5a14f-spaceflight-simulator-1-6-0-0'
+    paths:
+      - 'performance/**'
+      - '.github/scripts/test-performance-tools.ps1'
+      - '.github/workflows/performance-complete.yml'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  test:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test profiles and reversible settings backup
+        shell: powershell
+        run: '& .\.github\scripts\test-performance-tools.ps1'
+  package:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download previously verified full multiplayer package
+        uses: actions/download-artifact@v4
+        with:
+          name: SFS-1.6.00.16-Experimental-Multiplayer-Windows-x64
+          run-id: 46756251877
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/source
+      - name: Add optional launchers and verify ZIP
+        run: |
+          set -euo pipefail
+          cd /tmp/source
+          sha256sum -c SFS-1.6.00.16-Experimental-Multiplayer-Windows-x64.zip.sha256
+          unzip -tq SFS-1.6.00.16-Experimental-Multiplayer-Windows-x64.zip
+          mkdir /tmp/game
+          unzip -q SFS-1.6.00.16-Experimental-Multiplayer-Windows-x64.zip -d /tmp/game
+          root='/tmp/game/SFS-1.6-Multiplayer-Experimental'
+          test -f "$root/Spaceflight Simulator.exe"
+          test -f "$root/SFS_Win7_FPS_Booster.exe"
+          test -f "$root/Mods/Multiplayer/Multiplayer.dll"
+          test -f "$root/SFS_Multiplayer_Server/Server.exe"
+          cp "$GITHUB_WORKSPACE"/performance/* "$root/"
+          test ! -e "$root/SFS-Performance-Backup"
+          cd /tmp/game
+          zip -6 -q -r "$GITHUB_WORKSPACE/SFS-1.6.00.16-Multiplayer-Performance-Windows-x64.zip" SFS-1.6-Multiplayer-Experimental
+          cd "$GITHUB_WORKSPACE"
+          sha256sum SFS-1.6.00.16-Multiplayer-Performance-Windows-x64.zip > SFS-1.6.00.16-Multiplayer-Performance-Windows-x64.zip.sha256
+          unzip -tq SFS-1.6.00.16-Multiplayer-Performance-Windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SFS-1.6.00.16-Multiplayer-Performance-Windows-x64
+          path: |
+            SFS-1.6.00.16-Multiplayer-Performance-Windows-x64.zip
+            SFS-1.6.00.16-Multiplayer-Performance-Windows-x64.zip.sha256
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish separate experimental release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > /tmp/notes.txt <<'NOTES'
+          Updated experimental Spaceflight Simulator 1.6.00.16 Windows x64 package with the game, latest experimental multiplayer client and upstream dedicated server from the v2 package. This is not SFS 1.7.
+
+          Adds optional LOW FPS.cmd (800x600), VERY LOW FPS.cmd (640x480), AUTO.cmd and RESTORE SETTINGS.cmd. These use the existing FPS booster; **no new performance mod is included**. See PERFORMANCE-START-HERE.txt. The launcher backs up and changes game graphics and Unity worker settings. Results for FPS, CPU and RAM vary and have not been measured on the user's PC. The tools do not address VPN/network lag.
+
+          Extract to a new folder and back up saves. Use the same package on each player PC. Multiplayer, time-warp, two-player gameplay and Windows 7 remain unverified; Unity 6 does not officially support Windows 7. The shared server password is not individual account authentication and the protocol is not encrypted. Use only a trusted LAN/VPN, a new unique password, and do not expose the server publicly. Radmin VPN is separate.
+
+          Windows 2022 automated checks verified booster apply-only, backup and restoration and package contents; not in-game performance.
+          NOTES
+          gh release create experimental-multiplayer-performance-1.6.00.16-v1 \
+            SFS-1.6.00.16-Multiplayer-Performance-Windows-x64.zip \
+            SFS-1.6.00.16-Multiplayer-Performance-Windows-x64.zip.sha256 \
+            --target "$GITHUB_SHA" --title 'SFS 1.6.00.16 — Experimental Multiplayer + Performance Tools' \
+            --notes-file /tmp/notes.txt --prerelease --latest=false
