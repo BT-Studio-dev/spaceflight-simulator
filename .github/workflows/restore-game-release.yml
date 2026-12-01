@@ -1,0 +1,47 @@
+name: Restore original game-only release asset
+on:
+  push:
+    branches:
+      - 'arena/1ae5a14f-spaceflight-simulator-1-6-0-0'
+    paths:
+      - '.github/workflows/restore-game-release.yml'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download original game-only release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: SFS-1.6.00.16-Windows7-x64
+          run-id: 46202721979
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/original
+      - name: Verify and restore original asset and checksums in notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          file=/tmp/original/SFS-1.6.00.16-Windows7-x64-Complete.zip
+          echo '0c2040332dfbd13589db8f4de3cd8802b072b9d9f14e338d173cd11ebd6b938c  '"$file" | sha256sum -c -
+          unzip -tq "$file"
+          gh release view r --json body --jq .body > /tmp/notes.md
+          unzip -q "$file" -d /tmp/original/extracted
+          python3 - <<'PY'
+          import hashlib, pathlib, re
+          archive = pathlib.Path('/tmp/original/SFS-1.6.00.16-Windows7-x64-Complete.zip')
+          text = pathlib.Path('/tmp/notes.md').read_text()
+          text = re.sub(r'(\| \*\*\[SFS-1\.6\.00\.16-Windows7-x64-Complete\.zip\]\([^\n]+?\)\*\* \| \*\*)[0-9.]+( MiB\*\*)', lambda m: m.group(1) + f'{archive.stat().st_size / 1048576:.1f}' + m.group(2), text)
+          for name in [archive.name, 'SFS_Win7_FPS_Booster.exe', 'win7fix.dll', 'icu.dll']:
+              f = archive if name == archive.name else next(pathlib.Path('/tmp/original/extracted').rglob(name))
+              digest = hashlib.sha256(f.read_bytes()).hexdigest()
+              pattern = r'(\| `'+re.escape(name)+r'`[^|]*\| )`[0-9]+`( \| )`[a-f0-9]{64}`'
+              text, n = re.subn(pattern, lambda m: m.group(1) + f'`{f.stat().st_size}`' + m.group(2) + f'`{digest}`', text)
+              if n != 1: raise ValueError(f'Could not update checksum for {name}')
+          pathlib.Path('/tmp/notes-restored.md').write_text(text)
+          PY
+          gh release upload r "$file" --clobber
+          gh release edit r --notes-file /tmp/notes-restored.md
