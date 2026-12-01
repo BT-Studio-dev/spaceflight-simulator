@@ -5,6 +5,7 @@ Derived from [SFSPlayer-sys/Spaceflight-Simulator-MultiplayerMod](https://github
 Local changes:
 
 - Guard `LocalManager.DestroyAllLocalRockets` against uninitialized collections during scene unload. This addresses a null-reference exception observed in a user-provided Windows 7 log.
+- Increase the client connection timeout from 5 to 15 seconds and show a sanitized category on disconnect. This is diagnostic and may tolerate short stalls; it is not a verified fix for a specific kick.
 - Drive chat's main-thread cooldown queue from the chat holder in every scene, including build and hub, rather than only from `WorldTime.Update` in flight. Reset cooldown state on disconnect and ignore stale callbacks from prior sessions.
 
 Multiplayer functionality and these fixes are not yet verified in a live game on that computer.

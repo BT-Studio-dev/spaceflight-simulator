@@ -13,6 +13,14 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+      - name: Test safe disconnect diagnostics
+        shell: powershell
+        run: |
+          $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $compiler /nologo /target:exe "/out:$env:RUNNER_TEMP\DisconnectMessageTests.exe" multiplayer\client-source\Mod\DisconnectMessage.cs multiplayer\client-source\tests\DisconnectMessageTests.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Disconnect test compilation failed.' }
+          & "$env:RUNNER_TEMP\DisconnectMessageTests.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Disconnect tests failed.' }
       - name: Fetch required UI Tools build reference
         shell: powershell
         run: |

@@ -56,7 +56,8 @@ namespace MultiplayerSFS.Mod
                 client.Shutdown("Re-attempting join request");
             NetPeerConfiguration npc = new NetPeerConfiguration("multiplayersfs")
             {
-                ConnectionTimeout = 5,
+                // Allow short LAN/VPN stalls; this does not fix unreachable servers.
+                ConnectionTimeout = 15,
             };
             npc.EnableMessageType(NetIncomingMessageType.StatusChanged);
 			npc.EnableMessageType(NetIncomingMessageType.UnconnectedData);
@@ -446,11 +447,12 @@ namespace MultiplayerSFS.Mod
                         if (status == NetConnectionStatus.Disconnected)
                         {
                             ServerUI.ClearAll();
-                            if (!string.IsNullOrWhiteSpace(reason) && reason.IndexOf("banned", StringComparison.OrdinalIgnoreCase) >= 0)
-                                ToastHelper.ShowToast("You have been banned from the server.");
+                            string disconnectMessage = DisconnectMessage.Describe(reason);
+                            Debug.LogWarning("[Multiplayer] " + disconnectMessage);
                             HostManager.OnStop();
                             SceneLoader.ExitToMainMenu();
                             client.Shutdown("Disconnected by server.");
+                            ToastHelper.ShowToast(disconnectMessage);
                         }
                         break;
                     case NetIncomingMessageType.ConnectionLatencyUpdated:
