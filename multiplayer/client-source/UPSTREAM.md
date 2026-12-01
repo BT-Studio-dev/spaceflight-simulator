@@ -4,6 +4,8 @@ Derived from [SFSPlayer-sys/Spaceflight-Simulator-MultiplayerMod](https://github
 
 Local changes:
 
+- Added a two-click Leave button to multiplayer chat. It disconnects the client; if this client is the in-game host, it also stops that host. This is a server leave action, not an account logout. Corrected the chat UI wait condition when the local player is not yet ready.
+
 - Join captures the actual entered IP, port, username and password at connection time, validates the port and requires a custom player name. Password fields are visually masked, but this does not encrypt transport or storage.
 - Time-warp UI accepts only finite speeds of at least 1x, closes an open selector for incoming votes, closes completed votes and resets client time state when multiplayer ends. Server-side time-warp problems may remain; the bundled upstream dedicated server is not modified.
 - Admin chat commands hide their arguments in the local chat history. This does not secure the upstream admin protocol, which is unencrypted; use unique disposable passwords over a trusted private network only.
