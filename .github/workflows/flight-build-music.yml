@@ -1,0 +1,56 @@
+name: Build Earth and Moon flight music add-on
+on:
+  push:
+    branches: ['arena/1ae5a14f-spaceflight-simulator-1-6-0-0']
+    paths: ['music-flight/**', '.github/workflows/flight-build-music.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile add-on and test planet selection
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $managed = (Resolve-Path 'Spaceflight Simulator_Data/Managed').Path
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          $refs = @('mscorlib.dll','System.dll','System.Core.dll','netstandard.dll','Assembly-CSharp.dll','Assembly-CSharp-firstpass.dll','UnityEngine.dll','UnityEngine.CoreModule.dll','UnityEngine.AudioModule.dll','UnityEngine.Physics2DModule.dll')
+          $args = @('/nologo','/noconfig','/target:library','/optimize+','/nostdlib+',"/out:$env:RUNNER_TEMP/FlightBuildMusic.dll")
+          foreach ($ref in $refs) { $args += '/reference:' + (Join-Path $managed $ref) }
+          $args += 'music-flight\FlightMusic.cs'
+          & $csc @args
+          if ($LASTEXITCODE -ne 0) { throw 'Music mod build failed.' }
+          $args = @('/nologo','/noconfig','/target:exe','/nostdlib+',"/out:$env:RUNNER_TEMP/MusicPlanetTest.exe", "/reference:$env:RUNNER_TEMP/FlightBuildMusic.dll")
+          foreach ($ref in $refs) { $args += '/reference:' + (Join-Path $managed $ref) }
+          $args += 'music-flight\TestPlanetSelection.cs'
+          & $csc @args
+          if ($LASTEXITCODE -ne 0) { throw 'Planet test build failed.' }
+          foreach ($ref in $refs) {
+            if ($ref -notin @('mscorlib.dll','System.dll','System.Core.dll','netstandard.dll')) { Copy-Item (Join-Path $managed $ref) "$env:RUNNER_TEMP/" -Force }
+          }
+          & "$env:RUNNER_TEMP/MusicPlanetTest.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Planet test failed.' }
+          $out = Join-Path $env:RUNNER_TEMP 'flight-music-package'
+          New-Item -ItemType Directory "$out/Mods/FlightBuildMusic" -Force | Out-Null
+          Copy-Item "$env:RUNNER_TEMP/FlightBuildMusic.dll" "$out/Mods/FlightBuildMusic/"
+          Copy-Item music-flight/START-HERE.txt $out
+          Compress-Archive -Path "$out/*" -DestinationPath SFS-1.6-Earth-Moon-Flight-Music.zip
+          $hash = (Get-FileHash -Algorithm SHA256 SFS-1.6-Earth-Moon-Flight-Music.zip).Hash.ToLower()
+          "$hash  SFS-1.6-Earth-Moon-Flight-Music.zip" | Set-Content SFS-1.6-Earth-Moon-Flight-Music.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SFS-1.6-Earth-Moon-Flight-Music
+          path: |
+            SFS-1.6-Earth-Moon-Flight-Music.zip
+            SFS-1.6-Earth-Moon-Flight-Music.zip.sha256
+          if-no-files-found: error
+      - name: Publish optional add-on
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create sfs-1.6-earth-moon-flight-music-v1 SFS-1.6-Earth-Moon-Flight-Music.zip SFS-1.6-Earth-Moon-Flight-Music.zip.sha256 --target $env:GITHUB_SHA --title 'SFS 1.6 Earth and Moon Flight Music' --notes 'Optional add-on for SFS 1.6.00.16. Uses the game’s existing Build playlist while controlling a rocket around Earth or the Moon. Does not include game music. Extract Mods into the game folder; close the game first and back up saves. Remove Mods/FlightBuildMusic to uninstall. Automated compilation and planet matching passed; playback, Windows 7, and multiplayer have not been tested in-game.' --prerelease --latest=false
+          if ($LASTEXITCODE -ne 0) { throw 'Release publish failed.' }
