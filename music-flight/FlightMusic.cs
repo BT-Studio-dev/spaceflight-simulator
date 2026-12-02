@@ -59,7 +59,7 @@ namespace FlightBuildMusic
                     foreach (MusicPlaylistPlayer candidate in FindObjectsOfType<MusicPlaylistPlayer>())
                         if (candidate != null && candidate.gameObject.scene.name == "World_PC") { player = candidate; break; }
                     if (player == null || player.playlist == null || player.source == null) { player = null; return; }
-                    build = Resources.Load<MusicPlaylist>(PlaylistPath);
+                    build = UnityEngine.Resources.Load<MusicPlaylist>(PlaylistPath);
                     if (build == null || CurrentTrack == null || Start == null)
                     {
                         Debug.LogWarning("[FlightBuildMusic] Build playlist or music controls unavailable; keeping normal music.");
