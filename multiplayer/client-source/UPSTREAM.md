@@ -6,6 +6,8 @@ Derived from [SFSPlayer-sys/Spaceflight-Simulator-MultiplayerMod](https://github
 
 Local changes:
 
+- Move the rocket tint toggle to its own full-width row so the state label is not clipped.
+
 - Guard player lookup before initialization and ignore null/empty incoming chat messages instead of throwing; added chat splitting tests.
 
 - Corrected the chat UI wait condition when the local player is not yet ready and prevent stale asynchronous chat window creation across scenes. The previously added chat Leave button has been removed.

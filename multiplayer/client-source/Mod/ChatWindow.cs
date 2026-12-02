@@ -106,7 +106,8 @@ namespace MultiplayerSFS.Mod
             input_colorPicker.Text = hue.ToString();
             label_colorPicker = Builder.CreateLabel(container_colorPicker, InnerWidth / 6, 50, text: "▲");
             button_colorPicker = Builder.CreateButton(container_colorPicker, InnerWidth / 3, 50, onClick: OnColorPickerSubmit, text: "Change");
-            button_rocketTint = Builder.CreateButton(container_colorPicker, InnerWidth / 6, 50, onClick: ToggleRocketTint, text: RocketColors.Enabled ? "Tint on" : "Tint off");
+            // A separate row prevents the tint button from being clipped by the color controls.
+            button_rocketTint = Builder.CreateButton(window, InnerWidth, 50, onClick: ToggleRocketTint, text: RocketColors.Enabled ? "Rocket Tint: ON" : "Rocket Tint: OFF");
             
             TMP_InputField field = input_colorPicker.field;
             field.onSelect.AddListener(_ => InputSelected = true);
@@ -118,8 +119,8 @@ namespace MultiplayerSFS.Mod
 
             input_colorPicker.field.onValueChanged.AddListener(OnColorPickerChange);
             OnColorPickerChange(hue.ToString());
-            // * 2 * -60 for both the color picker and the chat input.
-            RemainingHeight -= 60 + 60;
+            // Reserve space for the color picker, tint button and chat input.
+            RemainingHeight -= 60 + 60 + 60;
 
             window_messages = Builder.CreateWindow
             (
@@ -157,7 +158,7 @@ namespace MultiplayerSFS.Mod
         public static void ToggleRocketTint()
         {
             RocketColors.Enabled = !RocketColors.Enabled;
-            if (button_rocketTint != null) button_rocketTint.Text = RocketColors.Enabled ? "Tint on" : "Tint off";
+            if (button_rocketTint != null) button_rocketTint.Text = RocketColors.Enabled ? "Rocket Tint: ON" : "Rocket Tint: OFF";
             if (!RocketColors.Enabled) RocketColors.RestoreAll();
         }
 

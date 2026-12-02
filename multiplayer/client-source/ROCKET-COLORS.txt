@@ -10,8 +10,8 @@ original colors; the server does not track permanent rocket ownership.
 2. Join a trusted multiplayer game and open multiplayer chat.
 3. Enter a hue from 0 to 100 in the color box and click Change. Each player
    chooses their own color; it is also used for chat names and map icons.
-4. Click Tint off to enable rocket tinting on your own screen. The button then
-   says Tint on. Each viewer must turn it on separately. Click again to restore
+4. Click Rocket Tint: OFF to enable tinting on your own screen. The button then
+   says Rocket Tint: ON. Each viewer must turn it on separately. Click again to restore
    the original appearance. It starts off after a fresh game launch.
 
 Only part sprite renderers are tinted. This feature and multiplayer have not
