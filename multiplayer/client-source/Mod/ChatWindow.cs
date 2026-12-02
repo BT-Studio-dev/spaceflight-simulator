@@ -35,6 +35,7 @@ namespace MultiplayerSFS.Mod
         public static TextInput input_colorPicker;
         public static Label label_colorPicker;
         public static SFS.UI.ModGUI.Button button_colorPicker;
+        static SFS.UI.ModGUI.Button button_rocketTint;
         static int createGeneration;
 
         public static Window window_messages;
@@ -79,6 +80,7 @@ namespace MultiplayerSFS.Mod
             // A chat window exists in build and hub scenes too, where WorldTime.Update
             // does not run. Drain the cooldown queue on Unity's main thread in every scene.
             holder_window.AddComponent<ChatWindowUpdateDriver>();
+            holder_window.AddComponent<RocketColorDriver>();
 
             window = UIToolsBuilder.CreateClosableWindow
             (
@@ -104,6 +106,7 @@ namespace MultiplayerSFS.Mod
             input_colorPicker.Text = hue.ToString();
             label_colorPicker = Builder.CreateLabel(container_colorPicker, InnerWidth / 6, 50, text: "▲");
             button_colorPicker = Builder.CreateButton(container_colorPicker, InnerWidth / 3, 50, onClick: OnColorPickerSubmit, text: "Change");
+            button_rocketTint = Builder.CreateButton(container_colorPicker, InnerWidth / 6, 50, onClick: ToggleRocketTint, text: RocketColors.Enabled ? "Tint on" : "Tint off");
             
             TMP_InputField field = input_colorPicker.field;
             field.onSelect.AddListener(_ => InputSelected = true);
@@ -151,8 +154,16 @@ namespace MultiplayerSFS.Mod
             ModConfig.RestorePanelMinimized(window, windowKey);
         }
 
+        public static void ToggleRocketTint()
+        {
+            RocketColors.Enabled = !RocketColors.Enabled;
+            if (button_rocketTint != null) button_rocketTint.Text = RocketColors.Enabled ? "Tint on" : "Tint off";
+            if (!RocketColors.Enabled) RocketColors.RestoreAll();
+        }
+
         public static void DestroyUI()
         {
+            RocketColors.RestoreAll();
             // Prevent a pending scene's asynchronous CreateUI from creating a stale window.
             createGeneration++;
             if (holder_window != null)
@@ -171,6 +182,7 @@ namespace MultiplayerSFS.Mod
             input_colorPicker = null;
             label_colorPicker = null;
             button_colorPicker = null;
+            button_rocketTint = null;
             container_colorPicker = null;
         }
 

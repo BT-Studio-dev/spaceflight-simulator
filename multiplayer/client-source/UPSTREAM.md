@@ -1,5 +1,7 @@
 # Multiplayer client source
 
+- Optional, client-local rocket tint uses each controlling player’s existing chat/map color. Off by default; toggled in chat. Applies only while rockets are synchronized and controlled; restores renderer colors on disable or scene exit. This is visual, not blueprint paint or persistent ownership; unverified in game and multiplayer.
+
 Derived from [SFSPlayer-sys/Spaceflight-Simulator-MultiplayerMod](https://github.com/SFSPlayer-sys/Spaceflight-Simulator-MultiplayerMod), commit `abef86ac1cb1469321d3614e6a7b3e099a6db12c` (v0.5.0), GPL-3.0; see `LICENSE`. The `Common`, `Mod`, and `Server` directories provide all sources used by the client build. The client is built against the game DLLs in this repository rather than the upstream author's local installation.
 
 Local changes:

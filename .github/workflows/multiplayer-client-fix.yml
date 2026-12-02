@@ -58,6 +58,7 @@ jobs:
             Copy-Item (Join-Path $dir 'Lidgren.Network.dll') 'client-fix/Lidgren.Network.dll'
             Copy-Item multiplayer/client-source/LICENSE 'client-fix/LICENSE.txt'
             Copy-Item multiplayer/client-source/UPSTREAM.md 'client-fix/SOURCE.md'
+            Copy-Item multiplayer/client-source/ROCKET-COLORS.txt 'client-fix/ROCKET-COLORS.txt'
             Compress-Archive -Path client-fix/* -DestinationPath SFS-Experimental-Multiplayer-Client-Fix.zip
           } catch {
             Write-Host "::error::Packaging failure: $($_.Exception.ToString().Replace("`r", ' ').Replace("`n", ' '))"
