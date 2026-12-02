@@ -47,6 +47,9 @@ namespace MultiplayerSFS.Mod
             {
                 HostServer.isOpenToLan = true;
                 HostServer.Initialize(hostSettings);
+                // Older worlds without this explicit preset retain their existing cheat settings.
+                if (HostCheatPreset.TryRead(hostSettings.worldSavePath, out bool cheatsEnabled))
+                    HostCheatPreset.Apply(HostServer.world, cheatsEnabled);
                 return true;
             }
             catch (Exception e)

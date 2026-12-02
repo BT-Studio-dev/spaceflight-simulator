@@ -1,0 +1,26 @@
+EXPERIMENTAL HOST CHEAT PRESET
+
+Back up your world before hosting. The multiplayer server also periodically
+writes world files; this mod does not guarantee preservation of every world
+setting or compatibility with other mods.
+
+In the game create-world screen, the MP Cheats switch selects the multiplayer
+host preset for that new world. OFF is the default. ON starts all eight shared
+cheats: infinite fuel, no atmospheric drag, unbreakable parts, no gravity, no
+heat damage, no burn marks, infinite build area, and part clipping. OFF starts
+all eight disabled. ON includes no gravity, which changes normal flight.
+
+Create the world, enter it, and use Open to LAN to host it. The preset is read
+when the in-game host starts; it is not a live switch for a running server.
+Its setting is stored as MultiplayerCheatsPreset.txt beside WorldSettings.txt
+without editing that file on creation. Existing worlds without a valid preset
+keep their existing host cheat settings. On a backed-up existing world, an
+advanced user may create the preset text file containing only on or off.
+
+This is a global startup preset, not separate per-player control. Admin cheat
+commands may change individual shared settings during the session. The preset
+is reapplied on the next in-game host start. The separately downloaded dedicated
+server does not use this preset. Other clients should use the same client update.
+The UI, saving and synchronization have not been tested in the game. Client
+settings are not secure enforcement and the protocol is unencrypted: trusted
+LAN/VPN only. Back up saves and the previous Multiplayer.dll before updating.

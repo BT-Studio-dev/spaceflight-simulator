@@ -23,3 +23,4 @@ Local changes:
 - Drive chat's main-thread cooldown queue from the chat holder in every scene, including build and hub, rather than only from `WorldTime.Update` in flight. Reset cooldown state on disconnect and ignore stale callbacks from prior sessions.
 
 Multiplayer functionality and these fixes are not yet verified in a live game on that computer.
+- Experimental create-world MP Cheats switch saves an in-game-host startup preset for all eight synchronized cheats, separately from WorldSettings.txt. Existing worlds without a preset retain their settings. It is global, not per-player, and is not implemented in the prebuilt dedicated server. The UI and multiplayer behavior have not been tested in-game.

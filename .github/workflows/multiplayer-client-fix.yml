@@ -37,6 +37,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Chat test compilation failed.' }
           & "$env:RUNNER_TEMP\ChatMessageChunksTests.exe"
           if ($LASTEXITCODE -ne 0) { throw 'Chat tests failed.' }
+      - name: Test host cheat preset without game runtime
+        shell: powershell
+        run: |
+          $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $compiler /nologo /target:exe "/out:$env:RUNNER_TEMP\HostCheatPresetTests.exe" multiplayer\client-source\Mod\HostCheatPreset.cs multiplayer\client-source\tests\HostCheatPresetTests.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Host cheat preset test compilation failed.' }
+          & "$env:RUNNER_TEMP\HostCheatPresetTests.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Host cheat preset tests failed.' }
       - name: Fetch required UI Tools build reference
         shell: powershell
         run: |
