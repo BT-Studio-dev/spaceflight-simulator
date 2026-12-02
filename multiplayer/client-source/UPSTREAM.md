@@ -6,6 +6,8 @@ Derived from [SFSPlayer-sys/Spaceflight-Simulator-MultiplayerMod](https://github
 
 Local changes:
 
+- Guard player lookup before initialization and ignore null/empty incoming chat messages instead of throwing; added chat splitting tests.
+
 - Corrected the chat UI wait condition when the local player is not yet ready and prevent stale asynchronous chat window creation across scenes. The previously added chat Leave button has been removed.
 
 - Join captures the actual entered IP, port, username and password at connection time, validates the port and requires a custom player name. Password fields are visually masked, but this does not encrypt transport or storage.

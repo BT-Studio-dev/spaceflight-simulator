@@ -12,6 +12,16 @@ try {
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root/Performance-Tools.ps1" -Mode Low -PrepareOnly
     if ($LASTEXITCODE -ne 0) { throw 'Could not prepare backup.' }
     if (-not (Test-Path "$root/SFS-Performance-Backup/data-video.missing")) { throw 'Missing-file marker not created.' }
+    # A completed marker alone is not enough: block launch if a backup item is lost.
+    $missingItem = "$root/SFS-Performance-Backup/data-video.missing"
+    Remove-Item $missingItem
+    $ErrorActionPreference = 'Continue'
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root/Performance-Tools.ps1" -Mode Low -PrepareOnly 2>&1 | Out-Null
+    $brokenExit = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    if ($brokenExit -eq 0) { throw 'Incomplete backup was accepted for launch.' }
+    if ([IO.File]::ReadAllText("$root/Spaceflight Simulator_Data/boot.config") -ne 'original boot') { throw 'Invalid backup check changed game settings.' }
+    New-Item -ItemType File -Path $missingItem | Out-Null
     Push-Location $root
     try { & "$root/SFS_Win7_FPS_Booster.exe" --low --windowed --apply-only }
     finally { Pop-Location }

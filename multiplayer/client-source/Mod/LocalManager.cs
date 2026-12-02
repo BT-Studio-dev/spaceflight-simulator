@@ -31,7 +31,7 @@ namespace MultiplayerSFS.Mod
         {
             get
             {
-                if (players.TryGetValue(ClientManager.playerId, out LocalPlayer player))
+                if (players != null && players.TryGetValue(ClientManager.playerId, out LocalPlayer player))
                     return player;
                 else
                     return null;

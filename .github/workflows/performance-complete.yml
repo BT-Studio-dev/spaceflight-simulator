@@ -73,6 +73,10 @@ jobs:
 
           Windows 2022 automated checks verified booster apply-only, backup and restoration and package contents; not in-game performance.
           NOTES
+          if gh release view experimental-multiplayer-performance-1.6.00.16-v1 >/dev/null 2>&1; then
+            echo "Existing release retained; artifact contains this run’s build."
+            exit 0
+          fi
           gh release create experimental-multiplayer-performance-1.6.00.16-v1 \
             SFS-1.6.00.16-Multiplayer-Performance-Windows-x64.zip \
             SFS-1.6.00.16-Multiplayer-Performance-Windows-x64.zip.sha256 \

@@ -789,12 +789,8 @@ namespace MultiplayerSFS.Mod
             Packet_SendChatMessage packet = msg.Read<Packet_SendChatMessage>();
             if (packet.Message != null && ServerUI.HandleMessage(packet.Message))
                 return;
-            const int maxLen = 45;
-            for (int i = 0; i < packet.Message.Length; i += maxLen)
-            {
-                int len = Math.Min(maxLen, packet.Message.Length - i);
-                ChatWindow.AddMessage(new ChatMessage(packet.Message.Substring(i, len), packet.SenderId, packet.Color));
-            }
+            foreach (string chunk in ChatMessageChunks.Split(packet.Message))
+                ChatWindow.AddMessage(new ChatMessage(chunk, packet.SenderId, packet.Color));
         }
 
         static void OnPacket_ShowToastMessage(NetIncomingMessage msg)
