@@ -1,0 +1,52 @@
+name: Publish rocket colors and host limit update
+on:
+  push:
+    branches: ['arena/1ae5a14f-spaceflight-simulator-1-6-0-0']
+    paths: ['.github/workflows/publish-rocket-color-update.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify client build and tests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(gh run view 46935341275 --json conclusion --jq .conclusion)" = success
+          test "$(gh run view 46935341275 --json headSha --jq .headSha)" = 5f2f3cd9981d5842342d72e076e8d6356d952406
+      - name: Download verified client build
+        uses: actions/download-artifact@v4
+        with:
+          name: SFS-Experimental-Multiplayer-Client-Fix
+          run-id: 46935341275
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/client
+      - name: Verify and publish update
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd /tmp/client
+          unzip -tq SFS-Experimental-Multiplayer-Client-Fix.zip
+          unzip -Z1 SFS-Experimental-Multiplayer-Client-Fix.zip | grep -Fx 'Multiplayer.dll'
+          unzip -Z1 SFS-Experimental-Multiplayer-Client-Fix.zip | grep -Fx 'ROCKET-COLORS.txt'
+          mv SFS-Experimental-Multiplayer-Client-Fix.zip SFS-1.6-Rocket-Colors-Host-Limit.zip
+          sha256sum SFS-1.6-Rocket-Colors-Host-Limit.zip > SFS-1.6-Rocket-Colors-Host-Limit.zip.sha256
+          cat >/tmp/notes.txt <<'NOTES'
+          This experimental SFS 1.6 multiplayer client attempts to tint generated part meshes as well as sprites using each controlling player's chosen color. The tint is a visual client-side overlay, not permanent paint. Each viewer must enable Rocket Tint: OFF in chat to turn it ON. In-game host settings now allow 1–4 players, including the host. The standalone upstream dedicated server is unchanged.
+
+          Close the game and back up your previous DLL, extract the ZIP and replace Mods/Multiplayer/Multiplayer.dll with the downloaded copy. Both players should use the same client. See ROCKET-COLORS.txt. Back up saves and test in a new world. To disable tint, click Rocket Tint: ON.
+
+          This does not implement individual player cheat targeting or authenticated host/member accounts. Existing cheat settings are global and networking is unencrypted. Only use a trusted LAN/VPN, do not expose the server publicly and do not reuse passwords.
+
+          Client compilation, player-limit validation and simulated renderer tint/restoration tests passed on CI. Actual rendering and tint restoration, multiplayer, in-game host controls and Windows 7 are untested. Some parts or shaders may not change color. If it behaves incorrectly, turn tint off or restore the previous Multiplayer.dll.
+          NOTES
+          gh release create sfs-1.6-rocket-color-host-limit-v1 \
+            SFS-1.6-Rocket-Colors-Host-Limit.zip SFS-1.6-Rocket-Colors-Host-Limit.zip.sha256 \
+            --target "$GITHUB_SHA" --title 'SFS 1.6 Experimental Rocket Colors and Host Limit' \
+            --notes-file /tmp/notes.txt --prerelease --latest=false
