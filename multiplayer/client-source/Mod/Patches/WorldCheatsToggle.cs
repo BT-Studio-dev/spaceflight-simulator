@@ -38,7 +38,7 @@ namespace MultiplayerSFS.Mod.Patches
                 Transform name = row.Find("Name");
                 TextAdapter text = name == null ? null : name.GetComponent<TextAdapter>();
                 Action updateLabel = () => { if (text != null) text.Text = selected ? "MP Cheats: ON" : "MP Cheats: OFF"; };
-                button.clickEvent.AddListener(() => { selected = !selected; move.SetTargetTime(selected ? 1f : 0f); updateLabel(); });
+                button.clickEvent.AddListener(delegate { selected = !selected; move.SetTargetTime(selected ? 1f : 0f); updateLabel(); });
                 button.enabled = true;
                 button.SetEnabled(true);
                 move.SetTime(0f);
