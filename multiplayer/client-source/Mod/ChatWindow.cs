@@ -35,8 +35,6 @@ namespace MultiplayerSFS.Mod
         public static TextInput input_colorPicker;
         public static Label label_colorPicker;
         public static SFS.UI.ModGUI.Button button_colorPicker;
-        static SFS.UI.ModGUI.Button button_leaveServer;
-        static bool confirmLeave;
         static int createGeneration;
 
         public static Window window_messages;
@@ -106,8 +104,6 @@ namespace MultiplayerSFS.Mod
             input_colorPicker.Text = hue.ToString();
             label_colorPicker = Builder.CreateLabel(container_colorPicker, InnerWidth / 6, 50, text: "▲");
             button_colorPicker = Builder.CreateButton(container_colorPicker, InnerWidth / 3, 50, onClick: OnColorPickerSubmit, text: "Change");
-            confirmLeave = false;
-            button_leaveServer = Builder.CreateButton(container_colorPicker, InnerWidth / 6, 50, onClick: RequestLeaveServer, text: "Leave");
             
             TMP_InputField field = input_colorPicker.field;
             field.onSelect.AddListener(_ => InputSelected = true);
@@ -175,30 +171,7 @@ namespace MultiplayerSFS.Mod
             input_colorPicker = null;
             label_colorPicker = null;
             button_colorPicker = null;
-            button_leaveServer = null;
-            confirmLeave = false;
             container_colorPicker = null;
-        }
-
-        // Leaving the server is not an account logout: the current protocol has no accounts.
-        // Require a second click because leaving can interrupt unsaved work and hosting.
-        public static void RequestLeaveServer()
-        {
-            if (!confirmLeave)
-            {
-                confirmLeave = true;
-                if (button_leaveServer != null) button_leaveServer.Text = "Confirm";
-                MsgDrawer.main.Log(HostManager.isHosting
-                    ? "Click Confirm to leave and stop your in-game server. Save your work first."
-                    : "Click Confirm to leave the multiplayer server. Save your work first.");
-                return;
-            }
-            confirmLeave = false;
-            ServerUI.ClearAll();
-            if (HostManager.isHosting) HostManager.OnStop();
-            else ClientManager.client?.Shutdown("Player left server");
-            ClientManager.multiplayerEnabled.Value = false;
-            SceneLoader.ExitToMainMenu();
         }
 
         public static void OnColorPickerChange(string hueText)
