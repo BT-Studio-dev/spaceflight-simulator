@@ -10,6 +10,7 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+      # This update is intentionally built and published separately from older releases.
       - name: Run host preset and multiplayer helper tests
         shell: powershell
         run: |
