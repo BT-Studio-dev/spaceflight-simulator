@@ -35,7 +35,6 @@ namespace MultiplayerSFS.Mod
         public static TextInput input_colorPicker;
         public static Label label_colorPicker;
         public static SFS.UI.ModGUI.Button button_colorPicker;
-        static SFS.UI.ModGUI.Button button_rocketTint;
         static int createGeneration;
 
         public static Window window_messages;
@@ -80,7 +79,6 @@ namespace MultiplayerSFS.Mod
             // A chat window exists in build and hub scenes too, where WorldTime.Update
             // does not run. Drain the cooldown queue on Unity's main thread in every scene.
             holder_window.AddComponent<ChatWindowUpdateDriver>();
-            holder_window.AddComponent<RocketColorDriver>();
 
             window = UIToolsBuilder.CreateClosableWindow
             (
@@ -105,9 +103,7 @@ namespace MultiplayerSFS.Mod
             input_colorPicker = Builder.CreateTextInput(container_colorPicker, InnerWidth / 3, 50);
             input_colorPicker.Text = hue.ToString();
             label_colorPicker = Builder.CreateLabel(container_colorPicker, InnerWidth / 6, 50, text: "▲");
-            button_colorPicker = Builder.CreateButton(container_colorPicker, InnerWidth / 3, 50, onClick: OnColorPickerSubmit, text: "Change");
-            // A separate row prevents the tint button from being clipped by the color controls.
-            button_rocketTint = Builder.CreateButton(window, InnerWidth, 50, onClick: ToggleRocketTint, text: RocketColors.Enabled ? "Rocket Tint: ON" : "Rocket Tint: OFF");
+            button_colorPicker = Builder.CreateButton(container_colorPicker, InnerWidth / 3, 50, onClick: OnColorPickerSubmit, text: "Chat color");
             
             TMP_InputField field = input_colorPicker.field;
             field.onSelect.AddListener(_ => InputSelected = true);
@@ -119,8 +115,8 @@ namespace MultiplayerSFS.Mod
 
             input_colorPicker.field.onValueChanged.AddListener(OnColorPickerChange);
             OnColorPickerChange(hue.ToString());
-            // Reserve space for the color picker, tint button and chat input.
-            RemainingHeight -= 60 + 60 + 60;
+            // Reserve space for the chat color picker and chat input.
+            RemainingHeight -= 60 + 60;
 
             window_messages = Builder.CreateWindow
             (
@@ -155,16 +151,8 @@ namespace MultiplayerSFS.Mod
             ModConfig.RestorePanelMinimized(window, windowKey);
         }
 
-        public static void ToggleRocketTint()
-        {
-            RocketColors.Enabled = !RocketColors.Enabled;
-            if (button_rocketTint != null) button_rocketTint.Text = RocketColors.Enabled ? "Rocket Tint: ON" : "Rocket Tint: OFF";
-            if (!RocketColors.Enabled) RocketColors.RestoreAll();
-        }
-
         public static void DestroyUI()
         {
-            RocketColors.RestoreAll();
             // Prevent a pending scene's asynchronous CreateUI from creating a stale window.
             createGeneration++;
             if (holder_window != null)
@@ -183,7 +171,6 @@ namespace MultiplayerSFS.Mod
             input_colorPicker = null;
             label_colorPicker = null;
             button_colorPicker = null;
-            button_rocketTint = null;
             container_colorPicker = null;
         }
 

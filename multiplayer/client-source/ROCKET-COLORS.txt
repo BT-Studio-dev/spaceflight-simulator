@@ -1,20 +1,14 @@
-OPTIONAL PLAYER ROCKET COLORS
+SFS MULTIPLAYER - ROCKET PAINT
 
-This multiplayer client can tint currently controlled, synchronized rockets
-using the same player color as multiplayer chat and map icons. It is a visual
-filter on this computer, not permanent paint and not saved to blueprints.
-Uncontrolled, not-yet-synchronized or unsupported renderers may keep their
-original colors; the server does not track permanent rocket ownership.
+The temporary rocket tint / ESP-style visual overlay has been removed.
+The color selector in multiplayer chat changes your chat name and map icon,
+not the rocket's paint.
 
-1. Both players install this updated Multiplayer.dll with the game closed.
-2. Join a trusted multiplayer game and open multiplayer chat.
-3. Enter a hue from 0 to 100 in the color box and click Change. Each player
-   chooses their own color; it is also used for chat names and map icons.
-4. Click Rocket Tint: OFF to enable tinting on your own screen. The button then
-   says Rocket Tint: ON. Each viewer must turn it on separately. Click again to restore
-   the original appearance. It starts off after a fresh game launch.
+To change rocket paint, use the normal SFS skin selection on compatible parts
+in the build editor. Save a backup of your blueprint before editing. Paint is
+part of the blueprint rather than a temporary multiplayer color filter. Some
+parts do not support the same skins or colors.
 
-Part sprite and readable generated mesh colors are tinted. This feature and multiplayer have not
-been tested in-game. It may interact with other visual mods or reduce FPS. If
-there is a problem turn it off; back up your saves before testing. If needed,
-close the game and restore your previous Multiplayer.dll.
+Custom texture packs must be installed on every player's game before starting
+it, so the same color names are available to each player. Multiplayer skin
+synchronization, installed packs and Windows 7 have not been tested in game.

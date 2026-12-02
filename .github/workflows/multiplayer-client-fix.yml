@@ -37,11 +37,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Chat test compilation failed.' }
           & "$env:RUNNER_TEMP\ChatMessageChunksTests.exe"
           if ($LASTEXITCODE -ne 0) { throw 'Chat tests failed.' }
-      - name: Test tint and restoration with simulated renderers
-        shell: powershell
-        run: |
-          dotnet run --project multiplayer/client-source/tests/RocketColorTests.csproj -c Release
-          if ($LASTEXITCODE -ne 0) { throw 'Tint behavior tests failed.' }
       - name: Fetch required UI Tools build reference
         shell: powershell
         run: |

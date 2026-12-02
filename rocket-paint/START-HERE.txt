@@ -1,0 +1,26 @@
+SFS 1.6 MULTIPLAYER - REAL PART PAINT (NO ROCKET TINT)
+
+This update removes the temporary rocket tint overlay and supplies six solid
+custom part colors (red, blue, green, yellow, purple and cyan). The colors are
+textures for the game's normal build editor skin system, not ESP highlighting.
+The chat color picker still changes chat names / map icons only.
+
+INSTALL ON EVERY PLAYER'S PC
+1. Close the game. Back up your worlds and blueprints, and the old
+   Mods\Multiplayer\Multiplayer.dll file.
+2. Extract this ZIP. Copy its Mods folder into your existing game folder.
+   Allow Multiplayer.dll to be replaced, but do not delete any other mods.
+3. Start the game. In the build editor, select a compatible part and open its
+   Skin / color selector. Choose a Player Paint color and save your blueprint.
+   Apply the paint in the build editor before launching; this update does not
+   automatically assign a paint color to each player.
+4. All players need the same Player Paint pack so color names can be loaded.
+
+Only compatible skinnable parts can use these textures; engines and other
+parts may not support them. The mod was compiled and the pack files were
+checked, but the skin picker, save/load, multiplayer synchronization and
+Windows 7 have not been tested in-game. Some skins may require game content.
+Do not rely on this to protect or modify multiplayer permissions.
+
+To remove this pack, close the game and remove Mods\Custom_Assets\Texture
+Packs\Player Paint. Back up any blueprints using these colors first.
