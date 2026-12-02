@@ -14,7 +14,7 @@ original colors; the server does not track permanent rocket ownership.
    says Rocket Tint: ON. Each viewer must turn it on separately. Click again to restore
    the original appearance. It starts off after a fresh game launch.
 
-Only part sprite renderers are tinted. This feature and multiplayer have not
+Part sprite and readable generated mesh colors are tinted. This feature and multiplayer have not
 been tested in-game. It may interact with other visual mods or reduce FPS. If
 there is a problem turn it off; back up your saves before testing. If needed,
 close the game and restore your previous Multiplayer.dll.

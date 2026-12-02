@@ -10,6 +10,12 @@ public static class JoinValidationTests
         Check(!JoinValidation.Port("0", out port));
         Check(!JoinValidation.Port("65536", out port));
         Check(!JoinValidation.Port("no", out port));
+        int players;
+        Check(JoinValidation.MaxPlayers("1", out players) && players == 1);
+        Check(JoinValidation.MaxPlayers("4", out players) && players == 4);
+        Check(!JoinValidation.MaxPlayers("0", out players));
+        Check(!JoinValidation.MaxPlayers("5", out players));
+        Check(!JoinValidation.MaxPlayers("x", out players));
         Check(!JoinValidation.Username("  "));
         Check(!JoinValidation.Username("default_username"));
         Check(JoinValidation.Username("Dudu"));
@@ -22,7 +28,7 @@ public static class JoinValidationTests
         Check(JoinValidation.SafeLocalChat("/admin\tsecret") == "/admin [hidden]");
         Check(JoinValidation.SafeLocalChat("/admin") == "/admin");
         Check(JoinValidation.SafeLocalChat("hello") == "hello");
-        Console.WriteLine("17 join, time-scale and password-redaction checks passed.");
+        Console.WriteLine("22 join, player-limit, time-scale and password-redaction checks passed.");
     }
     static void Check(bool passed) { if (!passed) throw new Exception("Check failed"); }
 }

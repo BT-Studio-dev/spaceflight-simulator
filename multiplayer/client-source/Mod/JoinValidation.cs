@@ -7,6 +7,10 @@ namespace MultiplayerSFS.Mod
         {
             return int.TryParse(text, out port) && port >= 1 && port <= 65535;
         }
+        public static bool MaxPlayers(string text, out int players)
+        {
+            return int.TryParse(text, out players) && players >= 1 && players <= 4;
+        }
         public static bool Username(string name)
         {
             return !string.IsNullOrWhiteSpace(name) &&

@@ -6,6 +6,8 @@ Derived from [SFSPlayer-sys/Spaceflight-Simulator-MultiplayerMod](https://github
 
 Local changes:
 
+- In-game host has a 1–4 player cap, including the host (default 4). Experimental rocket tint also attempts to recolor generated mesh vertex colors; visual behavior and restoration are not verified in game.
+
 - Move the rocket tint toggle to its own full-width row so the state label is not clipped.
 
 - Guard player lookup before initialization and ignore null/empty incoming chat messages instead of throwing; added chat splitting tests.

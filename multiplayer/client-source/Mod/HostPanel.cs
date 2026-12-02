@@ -17,6 +17,7 @@ namespace MultiplayerSFS.Mod
         static TextInput input_serverName;
         static TextInput input_port;
         static TextInput input_username;
+        static TextInput input_maxPlayers;
         static TextInput input_serverPassword;
         static TextInput input_adminPassword;
         static SFS.UI.ModGUI.Button button_blockDuplicate;
@@ -29,6 +30,7 @@ namespace MultiplayerSFS.Mod
         static string serverPassword = "";
         static string adminPassword = "";
         static bool blockDuplicateNames = false;
+        static int maxPlayers = 4;
         static double chatCooldown = 3;
         static double updatePeriod = 20;
         static double loadRange = 7500;
@@ -86,6 +88,20 @@ namespace MultiplayerSFS.Mod
                         input_port.FieldColor = Color.red;
                     }
                     SaveSettings();
+                }
+            );
+
+            Builder.CreateLabel(settingLabels, 150, 40, text: "Max Players (1-4)").TextAlignment = TMPro.TextAlignmentOptions.MidlineLeft;
+            input_maxPlayers = Builder.CreateTextInput(settingsValues, 300, 40, text: maxPlayers.ToString(),
+                onChange: input =>
+                {
+                    if (JoinValidation.MaxPlayers(input, out int result))
+                    {
+                        maxPlayers = result;
+                        input_maxPlayers.FieldColor = Color.white;
+                        SaveSettings();
+                    }
+                    else input_maxPlayers.FieldColor = Color.red;
                 }
             );
 
@@ -198,6 +214,7 @@ namespace MultiplayerSFS.Mod
             chatCooldown = data.chatCooldown;
             updatePeriod = data.updatePeriod;
             loadRange = data.loadRange;
+            maxPlayers = data.maxPlayers >= 1 && data.maxPlayers <= 4 ? data.maxPlayers : 4;
             joinInfo.username = data.username;
             joinInfo.port = data.port;
         }
@@ -212,6 +229,7 @@ namespace MultiplayerSFS.Mod
             data.chatCooldown = chatCooldown;
             data.updatePeriod = updatePeriod;
             data.loadRange = loadRange;
+            data.maxPlayers = maxPlayers;
             data.username = joinInfo.username;
             data.port = joinInfo.port;
             ModConfig.Save();
@@ -226,11 +244,19 @@ namespace MultiplayerSFS.Mod
         {
             if (!HostManager.isHosting)
             {
+                if (input_maxPlayers == null || !JoinValidation.MaxPlayers(input_maxPlayers.Text, out maxPlayers))
+                {
+                    if (input_maxPlayers != null) input_maxPlayers.FieldColor = Color.red;
+                    ToastHelper.ShowToast("Max Players must be between 1 and 4, including the host.");
+                    return;
+                }
+                SaveSettings();
                 joinInfo.username = string.IsNullOrWhiteSpace(joinInfo.username) ? "HOST" : joinInfo.username;
                 joinInfo.password = serverPassword;
                 ServerSettings settings = new ServerSettings()
                 {
                     port = joinInfo.port,
+                    maxConnections = maxPlayers,
                     serverName = string.IsNullOrWhiteSpace(serverName) ? "HOST Game" : serverName,
                     serverPassword = serverPassword,
                     adminPassword = adminPassword,
@@ -272,6 +298,7 @@ namespace MultiplayerSFS.Mod
             input_serverName = null;
             input_port = null;
             input_username = null;
+            input_maxPlayers = null;
             input_serverPassword = null;
             input_adminPassword = null;
             button_blockDuplicate = null;

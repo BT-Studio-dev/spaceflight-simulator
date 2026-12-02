@@ -65,6 +65,7 @@ namespace MultiplayerSFS.Mod
             public double loadRange = 7500;
             public string username = "";
             public int port = 9806;
+            public int maxPlayers = 4;
         }
 
         public class ServerHistory
