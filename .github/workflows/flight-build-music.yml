@@ -20,13 +20,13 @@ jobs:
           $args = @('/nologo','/noconfig','/target:library','/optimize+','/nostdlib+',"/out:$env:RUNNER_TEMP/FlightBuildMusic.dll")
           foreach ($ref in $refs) { $args += '/reference:' + (Join-Path $managed $ref) }
           $args += 'music-flight\FlightMusic.cs'
-          & $csc @args
-          if ($LASTEXITCODE -ne 0) { throw 'Music mod build failed.' }
+          $outLog = @(& $csc @args 2>&1)
+          if ($LASTEXITCODE -ne 0) { Write-Host ("::error::Music mod build failed: " + ($outLog -join " ")); exit 1 }
           $args = @('/nologo','/noconfig','/target:exe','/nostdlib+',"/out:$env:RUNNER_TEMP/MusicPlanetTest.exe", "/reference:$env:RUNNER_TEMP/FlightBuildMusic.dll")
           foreach ($ref in $refs) { $args += '/reference:' + (Join-Path $managed $ref) }
           $args += 'music-flight\TestPlanetSelection.cs'
-          & $csc @args
-          if ($LASTEXITCODE -ne 0) { throw 'Planet test build failed.' }
+          $outLog = @(& $csc @args 2>&1)
+          if ($LASTEXITCODE -ne 0) { Write-Host ("::error::Planet test build failed: " + ($outLog -join " ")); exit 1 }
           foreach ($ref in $refs) {
             if ($ref -notin @('mscorlib.dll','System.dll','System.Core.dll','netstandard.dll')) { Copy-Item (Join-Path $managed $ref) "$env:RUNNER_TEMP/" -Force }
           }
