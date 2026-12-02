@@ -4,8 +4,9 @@ Back up your world before hosting. The multiplayer server also periodically
 writes world files; this mod does not guarantee preservation of every world
 setting or compatibility with other mods.
 
-In the game create-world screen, the MP Cheats switch selects the multiplayer
-host preset for that new world. OFF is the default. ON starts all eight shared
+In the game create-world screen, select Challenge mode to see the MP Cheats
+switch; it selects the multiplayer host preset for that new world. If the row
+is not shown, no preset is written and existing settings are used. OFF is the default. ON starts all eight shared
 cheats: infinite fuel, no atmospheric drag, unbreakable parts, no gravity, no
 heat damage, no burn marks, infinite build area, and part clipping. OFF starts
 all eight disabled. ON includes no gravity, which changes normal flight.

@@ -15,6 +15,7 @@ namespace MultiplayerSFS.Mod.Patches
         internal static bool selected;
         internal static bool creatingFromMenu;
         internal static bool available;
+        internal static bool presetForCreation;
 
         [HarmonyPatch(typeof(CreateWorldMenu), nameof(CreateWorldMenu.Open))]
         private static class OpenPatch
@@ -55,7 +56,12 @@ namespace MultiplayerSFS.Mod.Patches
         [HarmonyPatch(typeof(CreateWorldMenu), nameof(CreateWorldMenu.CreateWorld), new Type[] { })]
         private static class CreatePatch
         {
-            private static void Prefix() { creatingFromMenu = true; }
+            private static void Prefix(CreateWorldMenu __instance)
+            {
+                Transform row = __instance.transform.Find("Holder/Rows/Toggles/Cheats Toggle");
+                presetForCreation = available && row != null && row.gameObject.activeInHierarchy;
+                creatingFromMenu = true;
+            }
             private static Exception Finalizer(Exception __exception) { creatingFromMenu = false; return __exception; }
         }
 
@@ -64,7 +70,7 @@ namespace MultiplayerSFS.Mod.Patches
         {
             private static void Postfix(WorldReference __instance)
             {
-                if (!creatingFromMenu || !available) return;
+                if (!creatingFromMenu || !presetForCreation) return;
                 try { HostCheatPreset.Write(__instance.path.Path, selected); }
                 catch (Exception e) { Debug.LogError("Multiplayer: could not save the world cheats preset: " + e.Message); }
             }
