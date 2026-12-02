@@ -32,7 +32,7 @@ namespace MultiplayerSFS.Mod
 
         internal static void Apply(WorldState world, bool enabled)
         {
-            if (world == null) throw new ArgumentNullException(nameof(world));
+            if (world == null) throw new ArgumentNullException("world");
             world.infiniteFuel = enabled;
             world.noAtmosphericDrag = enabled;
             world.unbreakableParts = enabled;
