@@ -1,4 +1,5 @@
 using System;
+using MultiplayerSFS.Common;
 using System.Net;
 using System.Linq;
 using System.IO;
@@ -6,7 +7,6 @@ using System.Collections.Generic;
 using Lidgren.Network;
 
 #if NET48
-using MultiplayerSFS.Common;
 using UnityEngine;
 #else
 using MultiplayerSFS.ServerCommon;
@@ -973,6 +973,13 @@ namespace MultiplayerSFS.Server
 		public static void OnPacket_SendChatMessage(NetIncomingMessage msg)
         {
             Packet_SendChatMessage packet = msg.Read<Packet_SendChatMessage>();
+            ConnectedPlayer chatSender = FindPlayer(msg.SenderConnection);
+            if (chatSender == null || string.IsNullOrEmpty(packet.Message)) return;
+            if (ModerationPolicy.BlockChat(chatSender.isMuted, packet.Message))
+            {
+                SendPacketToPlayer(msg.SenderConnection, new Packet_SendChatMessage { SenderId = -1, Message = "You are muted for this connection." });
+                return;
+            }
 			if (Plugin.TryHandlePanelReply(msg.SenderConnection, packet.Message))
 				return;
 			if (Plugin.TryHandleMessage(msg.SenderConnection, packet.Message))
@@ -1423,6 +1430,8 @@ namespace MultiplayerSFS.Server
 	{
 		public int id;
 		public bool isAdmin;
+        // Reset naturally when this connection leaves; not a persistent ban.
+        public bool isMuted;
 		public string username;
 		public Color iconColor;
 		public float avgTripTime;

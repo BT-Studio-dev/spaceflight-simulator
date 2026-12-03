@@ -187,7 +187,7 @@ namespace MultiplayerSFS.Server
                         if (field == null) continue;
 						field.SetValue(result, Convert.ChangeType(value, field.FieldType, CultureInfo.InvariantCulture));
 						keys.Add(key);
-						Logger.Info(key + ": " + field.GetValue(result));
+						Logger.Info(key + ": " + (key == nameof(serverPassword) || key == nameof(adminPassword) ? "[hidden]" : field.GetValue(result)));
 					}
 					catch (Exception ex)
 					{

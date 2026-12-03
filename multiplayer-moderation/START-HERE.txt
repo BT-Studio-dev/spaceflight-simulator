@@ -1,0 +1,41 @@
+SFS 1.6 MULTIPLAYER - EXPERIMENTAL HOST MODERATION UPDATE
+
+This is our existing SFSPlayer-based multiplayer client and in-game host,
+NOT SFS NEW WORLD. It is not compatible with SFS NEW WORLD's server protocol
+as far as we know; do not install or run both multiplayer mods at once.
+
+New commands on the updated IN-GAME HOST:
+  /kick Player Name    - disconnect a player; they can reconnect
+  /mute Player Name    - block normal chat for the current connection
+  /unmute Player Name  - allow normal chat again
+These commands require the host's existing admin password and admin privileges
+(/admin followed by the password). Mutes are reset on disconnect, and do not
+block slash commands or arbitrary plugin messages. Names match without regard
+to case; duplicate names are rejected rather than selecting the wrong player.
+This does not create per-user accounts, secure roles or a room-owner system.
+The existing prebuilt standalone server is NOT updated by this client package.
+Do not use these commands expecting them to work on that server.
+
+The existing config parser no longer prints configured passwords while loading.
+This does NOT encrypt traffic, password files or admin commands; the upstream
+server's default admin password is insecure. Use a unique password and a trusted
+private LAN/VPN. Do not expose the server publicly or reuse important passwords.
+
+Also retains the previously built experimental remote rocket display timestamp
+ordering change and prior local client changes. Gameplay smoothness is unproven.
+It does NOT add rooms, invitations, accounts, astronaut/crew/EVA/flag sync,
+per-player cheats, working rocket paint, docking fixes, or SFS NEW WORLD itself.
+Client/mod compatibility, live multiplayer, Windows 7 and in-game commands
+remain untested. Back up existing worlds/blueprints and use a disposable world.
+World saving may overwrite settings; never test against your only save.
+
+INSTALL (both players need the matching client; host runs the new host code):
+1. Close the game. Back up your worlds, blueprints and the existing files:
+   Mods/Multiplayer/Multiplayer.dll, Mods/UITools/UITools.dll, and
+   Spaceflight Simulator_Data/Managed/Lidgren.Network.dll.
+2. Extract this ZIP. Copy Mods and Spaceflight Simulator_Data to the game
+   folder beside Spaceflight Simulator.exe. Replace only those three DLLs after
+   backup. Don't delete other mods or files. Do not add the removed paint pack.
+3. Start an in-game host with a unique server and admin password; connect over a
+   trusted private LAN/VPN. Test commands in a disposable world.
+4. To roll back, close the game and restore the three backed-up DLLs.

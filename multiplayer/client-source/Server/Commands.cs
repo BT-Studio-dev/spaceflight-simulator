@@ -1,11 +1,11 @@
 using System;
 using System.Linq;
+using MultiplayerSFS.Common;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using Lidgren.Network;
 
 #if NET48
-using MultiplayerSFS.Common;
 using UnityEngine;
 #else
 using MultiplayerSFS.ServerCommon;
@@ -69,6 +69,9 @@ namespace MultiplayerSFS.Server
                 { "broadcast", new BroadcastCommand() },
                 { "cheat", new CheatCommand() },
                 { "save", new SaveCommand() },
+                { "kick", new KickCommand() },
+                { "mute", new MuteCommand(true) },
+                { "unmute", new MuteCommand(false) },
                 { "ban", new BanCommand() },
                 { "unban", new UnbanCommand() },
                 { "banlist", new BanListCommand() },
@@ -687,6 +690,57 @@ namespace MultiplayerSFS.Server
             Logger.Info("Manual world save initiated by admin.", true);
             _ = Server.world.SaveWorld();
             return "World saved successfully!";
+        }
+    }
+
+    // Name matching rejects ambiguity instead of acting on the first of two
+    // identically named connections. Multi-word names are supported.
+    internal static class ModerationTargets
+    {
+        internal static string Resolve(NetConnection sender, string[] args, out ConnectedPlayer target)
+        {
+            target = null;
+            ConnectedPlayer actor = sender == null ? null : Server.FindPlayer(sender);
+            if (actor == null || !actor.isAdmin) return "You do not have the required admin privileges to use this command.";
+            if (args.Length == 0) return "Provide a connected player's full name.";
+            var result = ModerationPolicy.FindTarget(Server.connectedPlayers.Values, p => p.username, string.Join(" ", args), out target);
+            if (result == ModerationPolicy.TargetResult.Missing) return "No connected player has that name.";
+            if (result == ModerationPolicy.TargetResult.Ambiguous) return "Multiple connected players have that name; no action taken.";
+            return null;
+        }
+    }
+
+    public class KickCommand : Command
+    {
+        public override string Description => "/kick {player name}: Disconnect a player (admin only). They may reconnect.";
+        public override string Run(string[] args, NetConnection sender)
+        {
+            string error = ModerationTargets.Resolve(sender, args, out ConnectedPlayer target);
+            if (error != null) return error;
+            if (target == Server.FindPlayer(sender)) return "You cannot kick yourself.";
+            NetConnection connection = Server.FindConnectionByName(target.username);
+            if (connection == null) return "Player is no longer connected.";
+            string username = target.username;
+            Server.KickPlayer(connection, "Kicked by server administrator.");
+            return "Kicked " + username + ".";
+        }
+    }
+
+    public class MuteCommand : Command
+    {
+        readonly bool mute;
+        public MuteCommand(bool mute) { this.mute = mute; }
+        public override string Description => mute
+            ? "/mute {player name}: Mute normal chat for this connection (admin only)."
+            : "/unmute {player name}: Restore normal chat (admin only).";
+        public override string Run(string[] args, NetConnection sender)
+        {
+            string error = ModerationTargets.Resolve(sender, args, out ConnectedPlayer target);
+            if (error != null) return error;
+            if (target == Server.FindPlayer(sender)) return "You cannot mute or unmute yourself.";
+            if (target.isMuted == mute) return target.username + (mute ? " is already muted." : " is not muted.");
+            target.isMuted = mute;
+            return target.username + (mute ? " muted until unmuted or disconnected." : " unmuted.");
         }
     }
 
