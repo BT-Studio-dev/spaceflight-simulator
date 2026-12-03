@@ -7,6 +7,8 @@ permissions:
   contents: write
 jobs:
   build:
+    # A file move must not re-publish an existing release or race a copy commit.
+    if: ${{ !contains(github.event.head_commit.message, '[multiplayer-reorg]') }}
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -71,8 +73,8 @@ jobs:
           Copy-Item multiplayer/client-source/LICENSE "$out/Multiplayer-LICENSE.txt"
           Copy-Item multiplayer/client-source/UPSTREAM.md "$out/Multiplayer-SOURCE.txt"
           Copy-Item multiplayer/client-source/MULTIPLAYER-CHEATS.txt "$out/Multiplayer-cheats.txt"
-          Copy-Item multiplayer-safety/START-HERE.txt $out
-          Copy-Item multiplayer-smooth/ASTRONAUT-STATUS.md "$out/Astronaut-status.md"
+          Copy-Item multiplayer/updates/safety/START-HERE.txt $out
+          Copy-Item multiplayer/updates/smooth/ASTRONAUT-STATUS.md "$out/Astronaut-status.md"
           Compress-Archive -Path "$out/*" -DestinationPath 'SFS-1.6-Host-Chat-Backup-Update.zip'
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path 'SFS-1.6-Host-Chat-Backup-Update.zip'))

@@ -7,6 +7,8 @@ permissions:
   contents: write
 jobs:
   verify:
+    # A file move must not re-publish an existing release or race a copy commit.
+    if: ${{ !contains(github.event.head_commit.message, '[multiplayer-reorg]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,10 +21,10 @@ jobs:
           curl --fail --silent --show-error --location --retry 2 -o update.sha256 'https://github.com/BT-Studio-dev/spaceflight-simulator/releases/download/sfs-1.6-multiplayer-refresh-v050/SFS-1.6-Multiplayer-Refresh-v050.zip.sha256'
           echo "$(cut -d ' ' -f1 update.sha256)  update.zip" | sha256sum --check
           unzip -tq update.zip
-          cp update.zip multiplayer-refresh/SFS-1.6-Multiplayer-Refresh-v050.zip
+          cp update.zip multiplayer/updates/refresh/SFS-1.6-Multiplayer-Refresh-v050.zip
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add multiplayer-refresh/SFS-1.6-Multiplayer-Refresh-v050.zip
+          git add multiplayer/updates/refresh/SFS-1.6-Multiplayer-Refresh-v050.zip
           git diff --cached --quiet && exit 0
           git commit -m '[multiplayer-setup-only] Store verified multiplayer refresh download'
           git push origin HEAD:refs/heads/arena/1ae5a14f-spaceflight-simulator-1-6-0-0
