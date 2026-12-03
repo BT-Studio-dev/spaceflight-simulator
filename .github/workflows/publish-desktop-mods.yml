@@ -1,0 +1,52 @@
+name: Package Mouse Yoke and Astronautas update
+on:
+  push:
+    branches: ['arena/1ae5a14f-spaceflight-simulator-1-6-0-0']
+    paths: ['.github/workflows/publish-desktop-mods.yml']
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify mod folders match the supplied archives
+        run: |
+          python3 - <<'PY'
+          import hashlib, io, pathlib, zipfile
+          root = pathlib.Path('Mods')
+          assert hashlib.sha256(pathlib.Path('Desktop.zip').read_bytes()).hexdigest() == '214aa6da35073a434fccea24c41eb825070d30e93aba9fd7148c96e247ad00af'
+          with zipfile.ZipFile('Desktop.zip') as outer:
+              for archive, folder in [('mouse-yoke-1.0.0.zip', 'MouseYoke'), ('astronautas-1.1.0.zip', 'Astronautas')]:
+                  with zipfile.ZipFile(io.BytesIO(outer.read(archive))) as inner:
+                      assert inner.testzip() is None
+                      expected = set()
+                      for entry in inner.infolist():
+                          if entry.is_dir():
+                              continue
+                          path = pathlib.PurePosixPath(entry.filename.replace('\\', '/'))
+                          if path.is_absolute() or '..' in path.parts or path.parts[0] != folder:
+                              raise ValueError('Invalid archive path')
+                          expected.add(path.as_posix())
+                          assert (root / path).read_bytes() == inner.read(entry), path
+                      found = {(folder + '/' + p.relative_to(root / folder).as_posix()) for p in (root / folder).rglob('*') if p.is_file()}
+                      assert found == expected, (folder, found ^ expected)
+          print('Both mod folders match the supplied archives byte for byte.')
+          PY
+      - name: Build and verify update ZIP
+        run: python3 desktop-mods/package.py SFS-1.6-MouseYoke-Astronautas-Update.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SFS-1.6-MouseYoke-Astronautas-Update
+          path: |
+            SFS-1.6-MouseYoke-Astronautas-Update.zip
+            SFS-1.6-MouseYoke-Astronautas-Update.zip.sha256
+          if-no-files-found: error
+      - name: Publish separate experimental update
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create sfs-1.6-mouseyoke-astronautas-v1 \
+            SFS-1.6-MouseYoke-Astronautas-Update.zip SFS-1.6-MouseYoke-Astronautas-Update.zip.sha256 \
+            --target "$GITHUB_SHA" --title 'SFS 1.6 Mouse Yoke + Astronautas Add-on' --prerelease --latest=false \
+            --notes 'Optional mod update containing Mouse Yoke 1.0.0 and Astronautas 1.1.0 from the supplied Desktop.zip, with included documentation, fonts, flags and licenses. This is an add-on, not a complete game. Close the game, back up worlds, blueprints and existing mod folders, and copy Mods into your existing game folder. Requires working mod loading. When Astronautas is enabled, capsules need crew to steer. Packaged files were checked against the supplied archives; gameplay, multiplayer compatibility and Windows 7 were not tested. Read START-HERE.txt before installing.'
