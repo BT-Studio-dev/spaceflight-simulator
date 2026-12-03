@@ -87,6 +87,8 @@ namespace MultiplayerSFS.Mod
         double starvePeak;          // 最近一次饿死（缓冲见底）缺了多少
         double lastArrival = -1.0;
         double lastSenderTime = double.NaN;
+        // Local seed uses this client's world time and must not order remote packets.
+        bool seededLocalSample;
         int seenGeneration = -1;
 
         bool hasShown;
@@ -174,6 +176,7 @@ namespace MultiplayerSFS.Mod
         public static void ResetClock()
         {
             lock (pendingLock) pending.Clear();
+            lastWorldTime = -1.0;
         }
 
         // 网络线程收到的包先放这里，主线程每帧取走，避免两边同时改同一个 List
@@ -207,7 +210,7 @@ namespace MultiplayerSFS.Mod
                     pending.RemoveAt(0);
                 }
 
-                if (!LocalManager.syncedRockets.TryGetValue(item.rocketId, out LocalRocket local) || !(local.interpolator is Interpolator interp))
+                if (LocalManager.syncedRockets == null || !LocalManager.syncedRockets.TryGetValue(item.rocketId, out LocalRocket local) || !(local.interpolator is Interpolator interp))
                     continue;
                 if (interp.rocket == null)
                     interp.rocket = local;
@@ -231,14 +234,33 @@ namespace MultiplayerSFS.Mod
 
         void AddSample(Packet_UpdateRocketPrimary packet)
         {
+            if (packet == null || packet.Location == null) return;
             double now = clock;
-
-            lastArrival = realClock;
-
-            // 用发送方时间戳反推两端时钟差；EMA 很慢，包成串到达也不会把播放速度带偏
             double sender = packet.WorldTime;
-            if (double.IsNaN(sender) || double.IsInfinity(sender))
-                sender = samples.Count > 0 ? samples[samples.Count - 1].sender + gapEma : now + clockOffset;
+            double elapsed = lastArrival < 0.0 ? double.PositiveInfinity : realClock - lastArrival;
+            SampleTimePolicy.Decision decision = SampleTimePolicy.Evaluate(lastSenderTime, sender, elapsed);
+            if (decision == SampleTimePolicy.Decision.Reject) return;
+            if (decision == SampleTimePolicy.Decision.Reset)
+            {
+                // A sustained clock rewind is a new timeline, not a newer position.
+                samples.Clear();
+                hasClockOffset = false;
+                lastSenderTime = double.NaN;
+                delay = MinDelay;
+                gapEma = 0.02;
+                latEma = 0.0;
+                latDev = 0.0;
+                starvePeak = 0.0;
+                starveSince = -1.0;
+            }
+            // A locally generated seed is not a remote sample and may have a
+            // newer or NaN timestamp. Keep the shown position for smooth handoff.
+            if (seededLocalSample)
+            {
+                samples.Clear();
+                seededLocalSample = false;
+            }
+            lastArrival = realClock;
 
             // 采样间隔按发送方时间算，服务端批量转发也不会被量成 0
             if (!double.IsNaN(lastSenderTime))
@@ -279,13 +301,6 @@ namespace MultiplayerSFS.Mod
                 double gapToCurrent = sender - packet.PreviousWorldTime;
                 if (gapToCurrent > 0.0 && gapToCurrent < 2.0)
                     InsertSample(packet.PreviousWorldTime, packet.PreviousLocation, packet.PreviousRotation, packet.PreviousAngularVelocity);
-            }
-
-            // 发送方时钟万一倒退，就强行接在上一帧后面，保证单调
-            if (samples.Count > 0)
-            {
-                double lastSender = samples[samples.Count - 1].sender;
-                if (sender <= lastSender) sender = lastSender + Math.Max(0.001, gapEma);
             }
 
             InsertSample(sender, packet.Location, packet.Rotation, packet.AngularVelocity);
@@ -347,6 +362,10 @@ namespace MultiplayerSFS.Mod
                 SetBodyType(RigidbodyType2D.Dynamic);
                 RunAllEvents();
                 samples.Clear();
+                seededLocalSample = false;
+                lastSenderTime = double.NaN;
+                lastArrival = -1.0;
+                hasClockOffset = false;
                 hasShown = false;
                 return;
             }
@@ -571,6 +590,7 @@ namespace MultiplayerSFS.Mod
             Rocket r = rocket.rocket;
             if (r == null || r.rb2d == null || r.location.Value == null) return;
 
+            seededLocalSample = true;
             Location loc = r.location.Value;
             float rot = r.rb2d.transform.eulerAngles.z;
             samples.Add(new Sample()
@@ -754,6 +774,9 @@ namespace MultiplayerSFS.Mod
             latDev = 0.0;
             starvePeak = 0.0;
             lastArrival = -1.0;
+            lastSenderTime = double.NaN;
+            seededLocalSample = seed != null;
+            starveSince = -1.0;
             hasClockOffset = false;
             hasShown = false;
             smoothShift = default;

@@ -45,6 +45,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Host cheat preset test compilation failed.' }
           & "$env:RUNNER_TEMP\HostCheatPresetTests.exe"
           if ($LASTEXITCODE -ne 0) { throw 'Host cheat preset tests failed.' }
+      - name: Test remote sample ordering and clock resets
+        shell: powershell
+        run: |
+          $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $compiler /nologo /target:exe "/out:$env:RUNNER_TEMP\SampleTimePolicyTests.exe" multiplayer\client-source\Mod\SampleTimePolicy.cs multiplayer\client-source\tests\SampleTimePolicyTests.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Sample policy test compilation failed.' }
+          & "$env:RUNNER_TEMP\SampleTimePolicyTests.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Sample policy tests failed.' }
       - name: Fetch required UI Tools build reference
         shell: powershell
         run: |

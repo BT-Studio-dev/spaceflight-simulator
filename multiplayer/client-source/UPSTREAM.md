@@ -24,3 +24,4 @@ Local changes:
 
 Multiplayer functionality and these fixes are not yet verified in a live game on that computer.
 - Experimental create-world MP Cheats switch saves an in-game-host startup preset for all eight synchronized cheats, separately from WorldSettings.txt. Existing worlds without a preset retain their settings. It is global, not per-player, and is not implemented in the prebuilt dedicated server. The UI and multiplayer behavior have not been tested in-game.
+- Remote rocket display drops invalid, duplicate and reordered samples instead of assigning them artificial future timestamps; handles a sustained sender clock rewind and discards local synthetic seed timestamps. Unit-tested logic, but not tested in live multiplayer. This does not synchronize astronauts or fix stale authoritative server state.
