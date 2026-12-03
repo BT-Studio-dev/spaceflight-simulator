@@ -12,7 +12,7 @@ permissions:
 jobs:
   build-rust-win7-booster:
     # Setup/diagnostics-only runs must not overwrite the published game release.
-    if: github.event_name != 'push' || (!contains(github.event.head_commit.message, '[multiplayer-setup-only]') && !contains(github.event.head_commit.message, '[diagnostics-only]'))
+    if: github.event_name != 'push' || (!contains(github.event.head_commit.message, '[multiplayer-setup-only]') && !contains(github.event.head_commit.message, '[diagnostics-only]') && !contains(github.event.head_commit.message, '[combined-multiplayer-only]'))
     name: Verify Existing Windows 7 x64 Booster
     runs-on: windows-2022
 
@@ -170,3 +170,91 @@ jobs:
           set -euo pipefail
           sha256sum /tmp/SFS-1.6.00.16-Experimental-Play-Update.zip
           gh release upload r /tmp/SFS-1.6.00.16-Experimental-Play-Update.zip
+
+  combined-multiplayer:
+    name: Build combined experimental multiplayer DLL
+    # Keep a single workflow; this job runs only for an intentional combined update.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/arena/1ae5a14f-spaceflight-simulator-1-6-0-0' && contains(github.event.head_commit.message, '[combined-multiplayer-only]')
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test multiplayer helper code
+        shell: powershell
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          foreach ($name in @('HostCheatPreset', 'JoinValidation', 'ChatMessageChunks', 'DisconnectMessage', 'SampleTimePolicy')) {
+            & $csc /nologo /target:exe "/out:$env:RUNNER_TEMP\$name.exe" "multiplayer\client-source\Mod\$name.cs" "multiplayer\client-source\tests\${name}Tests.cs"
+            if ($LASTEXITCODE -ne 0) { throw "$name compilation failed" }
+            & "$env:RUNNER_TEMP\$name.exe"
+            if ($LASTEXITCODE -ne 0) { throw "$name tests failed" }
+          }
+          foreach ($name in @('ModerationPolicy', 'ChatPolicy', 'WorldSaveBackup')) {
+            & $csc /nologo /target:exe "/out:$env:RUNNER_TEMP\$name.exe" "multiplayer\client-source\Common\$name.cs" "multiplayer\client-source\tests\${name}Tests.cs"
+            if ($LASTEXITCODE -ne 0) { throw "$name compilation failed" }
+            & "$env:RUNNER_TEMP\$name.exe"
+            if ($LASTEXITCODE -ne 0) { throw "$name tests failed" }
+          }
+      - name: Download and verify UI Tools dependency
+        shell: powershell
+        run: |
+          $dep = Join-Path $env:RUNNER_TEMP 'combined-deps'
+          New-Item -ItemType Directory -Force $dep | Out-Null
+          Invoke-WebRequest -UseBasicParsing 'https://github.com/cucumber-sp/UITools/releases/download/v1.1.6.1/UITools.dll' -OutFile "$dep/UITools.dll"
+          if ((Get-FileHash -Algorithm SHA256 "$dep/UITools.dll").Hash -ne '6079B61A2A9256A6055387DCCBB370A97E9857547AEA7E77C757CF94185819A7') { throw 'UI Tools hash mismatch' }
+      - name: Build one combined client DLL and package it
+        shell: powershell
+        run: |
+          $managed = (Resolve-Path 'Spaceflight Simulator_Data/Managed').Path
+          $dep = Join-Path $env:RUNNER_TEMP 'combined-deps'
+          dotnet build multiplayer/client-source/Mod/Multiplayer.csproj -c Release -p:GameManagedDir="$managed" -p:UitoolsDir="$dep"
+          if ($LASTEXITCODE -ne 0) { throw 'Client build failed' }
+          $matches = @(Get-ChildItem multiplayer/client-source/Mod/bin/Release -Filter Multiplayer.dll -File -Recurse)
+          if ($matches.Count -ne 1) { throw 'Expected one built multiplayer DLL' }
+          $client = $matches[0]
+          $a = [Reflection.Assembly]::ReflectionOnlyLoadFrom($client.FullName)
+          if ($a.GetReferencedAssemblies() | Where-Object { $_.Name -eq 'MonoMod.Backports' }) { throw 'Unexpected MonoMod.Backports reference' }
+          $out = Join-Path $env:RUNNER_TEMP 'combined-client'
+          New-Item -ItemType Directory -Force "$out/Mods/Multiplayer", "$out/Mods/UITools", "$out/Spaceflight Simulator_Data/Managed" | Out-Null
+          Copy-Item $client.FullName "$out/Mods/Multiplayer/Multiplayer.dll"
+          Copy-Item (Join-Path $client.DirectoryName 'Lidgren.Network.dll') "$out/Spaceflight Simulator_Data/Managed/Lidgren.Network.dll"
+          Copy-Item "$dep/UITools.dll" "$out/Mods/UITools/UITools.dll"
+          Copy-Item multiplayer/client-source/LICENSE "$out/Multiplayer-LICENSE.txt"
+          Copy-Item multiplayer/client-source/UPSTREAM.md "$out/Multiplayer-SOURCE.txt"
+          Copy-Item multiplayer/updates/combined/START-HERE.txt $out
+          $zipname = 'SFS-1.6-Combined-Multiplayer-DLL-Update.zip'
+          Compress-Archive -Path "$out/*" -DestinationPath $zipname
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zipname))
+          try {
+            $entries = @($zip.Entries | ForEach-Object { $_.FullName.Replace('\','/') })
+            foreach ($entry in @('Mods/Multiplayer/Multiplayer.dll', 'Mods/UITools/UITools.dll', 'Spaceflight Simulator_Data/Managed/Lidgren.Network.dll', 'START-HERE.txt')) {
+              if ($entries -notcontains $entry) { throw "Missing $entry" }
+            }
+            if ($entries -match 'PlayerPaint|Astronautas|MouseYoke|WorldSettings|updates/') { throw 'Unexpected mod, save or old update folder' }
+          } finally { $zip.Dispose() }
+          Get-FileHash -Algorithm SHA256 $zipname | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SFS-1.6-Combined-Multiplayer-DLL-Update
+          path: SFS-1.6-Combined-Multiplayer-DLL-Update.zip
+          if-no-files-found: error
+      - name: Publish as an asset in the existing release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload r SFS-1.6-Combined-Multiplayer-DLL-Update.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Release upload failed' }
+      - name: Store a direct-download copy in the same branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp SFS-1.6-Combined-Multiplayer-DLL-Update.zip multiplayer/updates/combined/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f multiplayer/updates/combined/SFS-1.6-Combined-Multiplayer-DLL-Update.zip
+          if ! git diff --cached --quiet; then
+            git commit -m '[multiplayer-setup-only] Store combined multiplayer DLL update'
+            git push origin HEAD:refs/heads/arena/1ae5a14f-spaceflight-simulator-1-6-0-0
+          fi
