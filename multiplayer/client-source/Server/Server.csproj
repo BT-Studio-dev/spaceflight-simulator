@@ -20,6 +20,8 @@
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net6.0'">
     <Compile Include="../Common/PlanetsPackTool.cs" Link="PlanetsPackTool.cs" />
+    <Compile Include="../Common/WorldSaveBackup.cs" Link="WorldSaveBackup.cs" />
+    <Compile Include="../Common/ChatPolicy.cs" Link="ChatPolicy.cs" />
     <Compile Include="../Common/ModerationPolicy.cs" Link="ModerationPolicy.cs" />
     <Compile Include="../Common/PacketDefs.cs" Link="PacketDefs.cs" />
     <Compile Include="../Common/Ver.cs" Link="Ver.cs" />

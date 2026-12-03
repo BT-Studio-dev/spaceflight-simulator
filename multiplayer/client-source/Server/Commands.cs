@@ -61,6 +61,7 @@ namespace MultiplayerSFS.Server
             {
                 { "help", new HelpCommand() },
                 { "list", new ListCommand() },
+                { "players", new PlayersCommand() },
                 { "admin", new AdminCommand() },
                 { "destroy", new DestroyCommand() },
                 { "cleardebris", new ClearDebrisCommand() },
@@ -223,6 +224,18 @@ namespace MultiplayerSFS.Server
             {
                 return "List of available multiplayer commands:\n  " + string.Join("\n  ", CommandManager.commands.Keys.Select(n => n.FormatCommand()));
             }
+        }
+    }
+
+    public class PlayersCommand : Command
+    {
+        public override string Description => "/players: List the connected player names.";
+        public override string Run(string[] args, NetConnection sender)
+        {
+            if (args.Length != 0) return "Usage: /players";
+            if (sender == null || Server.FindPlayer(sender) == null) return "Could not find player.";
+            return "Connected players (" + Server.connectedPlayers.Count + "):\n  " +
+                string.Join("\n  ", Server.connectedPlayers.Values.Select(p => p.username));
         }
     }
 
@@ -689,7 +702,7 @@ namespace MultiplayerSFS.Server
 
             Logger.Info("Manual world save initiated by admin.", true);
             _ = Server.world.SaveWorld();
-            return "World saved successfully!";
+            return "World save requested. Check the host log for the result.";
         }
     }
 

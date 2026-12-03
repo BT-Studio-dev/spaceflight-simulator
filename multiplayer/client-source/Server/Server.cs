@@ -514,7 +514,7 @@ namespace MultiplayerSFS.Server
 				reason = $"Username cannot be empty";
 				goto ConnectionDenied;
 			}
-			if (settings.blockDuplicatePlayerNames && connectedPlayers.Values.Select(player => player.username).Contains(request.Username))
+			if (settings.blockDuplicatePlayerNames && connectedPlayers.Values.Any(player => string.Equals(player.username, request.Username, StringComparison.OrdinalIgnoreCase)))
 			{
 				reason = $"Username '{request.Username}' is already in use";
 				goto ConnectionDenied;
@@ -966,6 +966,7 @@ namespace MultiplayerSFS.Server
 			if (FindPlayer(msg.SenderConnection) is ConnectedPlayer player)
             {
                 player.iconColor = packet.Color;
+                packet.PlayerId = player.id; // Never trust the sender-supplied player id.
 				SendPacketToAll(packet, msg.SenderConnection);
             }
         }
@@ -974,7 +975,7 @@ namespace MultiplayerSFS.Server
         {
             Packet_SendChatMessage packet = msg.Read<Packet_SendChatMessage>();
             ConnectedPlayer chatSender = FindPlayer(msg.SenderConnection);
-            if (chatSender == null || string.IsNullOrEmpty(packet.Message)) return;
+            if (chatSender == null || string.IsNullOrWhiteSpace(packet.Message) || packet.Message.Length > ChatPolicy.MaxPacketCharacters) return;
             if (ModerationPolicy.BlockChat(chatSender.isMuted, packet.Message))
             {
                 SendPacketToPlayer(msg.SenderConnection, new Packet_SendChatMessage { SenderId = -1, Message = "You are muted for this connection." });
@@ -1002,9 +1003,25 @@ namespace MultiplayerSFS.Server
 			}
 			else
 			{
+                string cleaned = ChatPolicy.CleanPublicMessage(packet.Message);
+                if (cleaned == null)
+                {
+                    SendPacketToPlayer(msg.SenderConnection, new Packet_SendChatMessage { Message = "Message is empty or too long." });
+                    return;
+                }
+                double now = (double)System.Diagnostics.Stopwatch.GetTimestamp() / System.Diagnostics.Stopwatch.Frequency;
+                if (!ChatPolicy.CanSend(chatSender.lastChatSent, now, settings.chatMessageCooldown))
+                {
+                    SendPacketToPlayer(msg.SenderConnection, new Packet_SendChatMessage { Message = "Please wait before sending another message." });
+                    return;
+                }
+                chatSender.lastChatSent = now;
+                // Derive sender identity and color from the connection, not the packet.
+                packet.SenderId = chatSender.id;
+                packet.Color = chatSender.iconColor;
+                packet.Message = cleaned;
 				SendPacketToAll(packet, msg.SenderConnection);
-				if (FindPlayer(msg.SenderConnection) is ConnectedPlayer sender)
-					Plugin.TriggerChatMessage(sender, packet.Message);
+                Plugin.TriggerChatMessage(chatSender, cleaned);
 			}
         }
 
@@ -1432,6 +1449,7 @@ namespace MultiplayerSFS.Server
 		public bool isAdmin;
         // Reset naturally when this connection leaves; not a persistent ban.
         public bool isMuted;
+        public double lastChatSent = double.NaN;
 		public string username;
 		public Color iconColor;
 		public float avgTripTime;

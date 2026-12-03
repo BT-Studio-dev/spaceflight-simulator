@@ -1,4 +1,5 @@
 using System;
+using MultiplayerSFS.Common;
 using System.Diagnostics;
 using System.Collections.Generic;
 using System.Globalization;
@@ -76,6 +77,7 @@ namespace MultiplayerSFS.ServerCommon
         public bool partClipping;
         
         private string savePath;
+        private readonly WorldSaveBackup saveBackup = new WorldSaveBackup();
 
         public WorldState()
         {
@@ -132,6 +134,9 @@ namespace MultiplayerSFS.ServerCommon
             
             try
             {
+                // Abort rather than overwrite a user's world if the original
+                // files cannot be copied before the first save of this session.
+                saveBackup.Ensure(savePath);
                 Logger.Info("Saving world state...", true);
                 
                 long currentTicks = DateTime.Now.Ticks;

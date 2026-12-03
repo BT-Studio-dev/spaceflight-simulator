@@ -79,6 +79,7 @@ namespace MultiplayerSFS.Common
         public bool partClipping;
 
         private string savePath;
+        private readonly WorldSaveBackup saveBackup = new WorldSaveBackup();
         private bool isSaving = false;
 
         public async Task SaveWorld()
@@ -104,6 +105,9 @@ namespace MultiplayerSFS.Common
             }
             try
             {
+                // Abort rather than overwrite a user's world if the original
+                // files cannot be copied before the first save of this session.
+                saveBackup.Ensure(savePath);
                 Logger.Info("Saving world state...", true);
                 double worldTime = WorldTime;
                 string worldSettingsJson = $"{{\"solarSystem\":{{\"name\":\"{solarSystemName}\"}},\"mode\":{{\"mode\":0,\"allowQuicksaves\":true}},\"difficulty\":{{\"difficulty\":{(int)difficulty}}},\"playtime\":{{\"lastPlayedTime_Ticks\":{DateTime.Now.Ticks},\"totalPlayTime_Seconds\":{worldTime}}},\"cheats\":{{\"infiniteFuel\":{infiniteFuel.ToString().ToLower()},\"noAtmosphericDrag\":{noAtmosphericDrag.ToString().ToLower()},\"unbreakableParts\":{unbreakableParts.ToString().ToLower()},\"noGravity\":{noGravity.ToString().ToLower()},\"noHeatDamage\":{noHeatDamage.ToString().ToLower()},\"noBurnMarks\":{noBurnMarks.ToString().ToLower()},\"infiniteBuildArea\":{infiniteBuildArea.ToString().ToLower()},\"partClipping\":{partClipping.ToString().ToLower()}}}}}";
