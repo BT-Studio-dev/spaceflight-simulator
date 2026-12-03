@@ -2,6 +2,7 @@ using System;
 using System.Net;
 using System.Threading;
 using SFS;
+using MultiplayerSFS.Common;
 using ModLoader.Helpers;
 using HostServer = MultiplayerSFS.Server.Server;
 
@@ -36,8 +37,18 @@ namespace MultiplayerSFS.Mod
                 isHosting = false;
                 return;
             }
+            // The server may have selected a different free UDP port.
+            // Join that actual port, not the original request.
+            int requestedPort = hostJoinInfo.port;
+            hostJoinInfo.port = LanPorts.HostJoinPort(HostServer.server.Port);
             serverThread = new Thread(HostServer.Run) { IsBackground = true };
             serverThread.Start();
+            if (hostJoinInfo.port != requestedPort)
+            {
+                string message = "LAN host port changed to " + hostJoinInfo.port + ". Friends must use this port.";
+                UnityEngine.Debug.LogWarning(message);
+                ToastHelper.ShowToast(message);
+            }
             JoinSelf();
         }
 
@@ -55,6 +66,7 @@ namespace MultiplayerSFS.Mod
             catch (Exception e)
             {
                 Logger.Error(e);
+                HostServer.Stop();
                 return false;
             }
         }

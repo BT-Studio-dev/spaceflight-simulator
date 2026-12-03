@@ -29,11 +29,16 @@ namespace MultiplayerSFS.Server
 
 		public static void Initialize(ServerSettings settings)
 		{
+            if (settings == null) throw new ArgumentNullException("settings");
+            if (settings.port < 1 || settings.port > 65535) throw new ArgumentOutOfRangeException("settings.port");
 			Server.settings = settings;
 			isRunning = true;
-			int port = settings.port;
-			while (true)
-			{
+            int port = settings.port;
+            Exception bindError = null;
+            bool started = false;
+            foreach (int candidate in LanPorts.Candidates(settings.port))
+            {
+                port = candidate;
 				try
 				{
 					NetPeerConfiguration npc = new NetPeerConfiguration("multiplayersfs")
@@ -48,14 +53,22 @@ namespace MultiplayerSFS.Server
 					if (settings.discoveryEnabled)
 						npc.EnableMessageType(NetIncomingMessageType.DiscoveryRequest);
 					server = new NetServer(npc);
-					server.Start();
+                    server.Start();
+                    started = true;
 					break;
 				}
-				catch
-				{
-					port++;
-				}
-			}
+                catch (Exception ex)
+                {
+                    bindError = ex;
+                    try { server?.Shutdown("LAN start failed"); } catch { }
+                    server = null;
+                }
+            }
+            if (!started)
+            {
+                isRunning = false;
+                throw new InvalidOperationException("Could not start the LAN server on any of the requested ports.", bindError);
+            }
 			if (port != settings.port)
 				Logger.Info($"Port {settings.port} was unavailable, using port {port} instead.", true);
 
@@ -68,6 +81,8 @@ namespace MultiplayerSFS.Server
 				Logger.Error($"Failed to initialize world state: {ex.Message}");
 				Logger.Error($"World save path: {settings.worldSavePath}");
 				Logger.Error($"Please ensure the path exists and the application has proper permissions.");
+                isRunning = false;
+                server?.Shutdown("Failed to load world");
 				throw;
 			}
 			connectedPlayers = new Dictionary<IPEndPoint, ConnectedPlayer>();

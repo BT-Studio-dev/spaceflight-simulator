@@ -284,7 +284,7 @@ namespace MultiplayerSFS.Mod
             npc.EnableMessageType(NetIncomingMessageType.DiscoveryResponse);
             NetClient discoveryClient = new NetClient(npc);
             discoveryClient.Start();
-            for (int p = port; p < port + 10; p++)
+            foreach (int p in LanPorts.Candidates(port))
                 discoveryClient.DiscoverLocalPeers(p);
 
             List<ServerInfo> servers = new List<ServerInfo>();

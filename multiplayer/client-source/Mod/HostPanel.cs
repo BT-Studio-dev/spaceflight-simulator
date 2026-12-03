@@ -78,7 +78,7 @@ namespace MultiplayerSFS.Mod
             input_port = Builder.CreateTextInput(settingsValues, 300, 40, text: joinInfo.port.ToString(),
                 onChange: input =>
                 {
-                    if (int.TryParse(input, out int result))
+                    if (JoinValidation.Port(input, out int result))
                     {
                         joinInfo.port = result;
                         input_port.FieldColor = Color.white;
@@ -250,6 +250,13 @@ namespace MultiplayerSFS.Mod
                     ToastHelper.ShowToast("Max Players must be between 1 and 4, including the host.");
                     return;
                 }
+                if (input_port == null || !JoinValidation.Port(input_port.Text, out int requestedPort))
+                {
+                    if (input_port != null) input_port.FieldColor = Color.red;
+                    ToastHelper.ShowToast("Port must be between 1 and 65535.");
+                    return;
+                }
+                joinInfo.port = requestedPort;
                 SaveSettings();
                 joinInfo.username = string.IsNullOrWhiteSpace(joinInfo.username) ? "HOST" : joinInfo.username;
                 joinInfo.password = serverPassword;
