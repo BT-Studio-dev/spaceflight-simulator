@@ -13,7 +13,7 @@ jobs:
   build-rust-win7-booster:
     # Setup/diagnostics-only runs must not overwrite the published game release.
     if: github.event_name != 'push' || (!contains(github.event.head_commit.message, '[multiplayer-setup-only]') && !contains(github.event.head_commit.message, '[diagnostics-only]'))
-    name: Build Native Rust Windows 7 x64 144-FPS Booster
+    name: Verify Existing Windows 7 x64 Booster
     runs-on: windows-2022
 
     steps:
@@ -22,34 +22,16 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Compile SFS_Win7_FPS_Booster.exe (Rust #![no_std] Win7 SP1 x64 Subsystem 6.01)
+      # The Rust source folder was removed from the repository. Retain the
+      # existing tracked booster rather than recreating that folder or binary.
+      - name: Audit existing Windows 7 x64 booster and smoke test
         shell: pwsh
         run: |
-          rustc --version
-          cargo --version
-          Push-Location rust_fps_booster
-          cargo build --release --target x86_64-pc-windows-msvc
-          Pop-Location
-          Copy-Item -Force "rust_fps_booster/target/x86_64-pc-windows-msvc/release/SFS_Win7_FPS_Booster.exe" "./SFS_Win7_FPS_Booster.exe"
-          Get-Item "./SFS_Win7_FPS_Booster.exe" | Format-List Name, Length
-
-      - name: Audit PE32+ Subsystem 6.01 & Windows 7 SP1 Imports + Live Smoke Test
-        shell: pwsh
-        run: |
+          if (-not (Test-Path "SFS_Win7_FPS_Booster.exe")) { throw "Tracked booster executable is missing." }
           python windows7_fix/audit_rust_booster_pe.py SFS_Win7_FPS_Booster.exe
+          if ($LASTEXITCODE -ne 0) { throw "Booster audit failed." }
           ./SFS_Win7_FPS_Booster.exe --apply-only
-
-      - name: Commit compiled SFS_Win7_FPS_Booster.exe to branch if updated
-        shell: bash
-        run: |
-          git checkout -- "Spaceflight Simulator_Data/boot.config" "Spaceflight Simulator_Data/Saving/Settings/VideoSettings.txt" "Saving/Settings/VideoSettings.txt" 2>/dev/null || true
-          git add -f SFS_Win7_FPS_Booster.exe
-          if ! git diff --cached --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Build native Rust Windows 7 x64 SFS_Win7_FPS_Booster.exe [skip ci]"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
+          if ($LASTEXITCODE -ne 0) { throw "Booster smoke test failed." }
 
       - name: Upload SFS_Win7_FPS_Booster.exe Artifact
         uses: actions/upload-artifact@v4
