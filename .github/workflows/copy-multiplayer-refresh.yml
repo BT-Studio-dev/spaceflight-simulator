@@ -1,0 +1,21 @@
+name: Verify published multiplayer refresh
+on:
+  push:
+    branches: ['arena/1ae5a14f-spaceflight-simulator-1-6-0-0']
+    paths: ['.github/workflows/copy-multiplayer-refresh.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and verify the published update
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 2 -o update.zip 'https://github.com/BT-Studio-dev/spaceflight-simulator/releases/download/sfs-1.6-multiplayer-refresh-v050/SFS-1.6-Multiplayer-Refresh-v050.zip'
+          curl --fail --silent --show-error --location --retry 2 -o update.sha256 'https://github.com/BT-Studio-dev/spaceflight-simulator/releases/download/sfs-1.6-multiplayer-refresh-v050/SFS-1.6-Multiplayer-Refresh-v050.zip.sha256'
+          echo "$(cut -d ' ' -f1 update.sha256)  update.zip" | sha256sum --check
+          unzip -tq update.zip
+          echo 'PUBLIC_PACKAGE_BASE64_BEGIN'
+          base64 -w 76 update.zip
+          echo 'PUBLIC_PACKAGE_BASE64_END'
