@@ -1,0 +1,14 @@
+# UTF-8
+image=avatar.png
+name=Orbital Club
+subtitle=Mission Member
+background=#111C2F
+text=#FFFFFF
+badge=orbital-badge.png
+# Optional settings / Opções:
+# font=your-font.ttf
+# badge=your-badge.png
+# at=no
+# Optional: remove the # before ring=no to hide the ring.
+# Opcional: remova o # antes de ring=no para ocultar o aro.
+# ring=no
