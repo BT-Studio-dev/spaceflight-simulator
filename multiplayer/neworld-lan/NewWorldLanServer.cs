@@ -1673,8 +1673,9 @@ namespace NewWorldLan
             try
             {
                 NetSendResult result = peer.SendMessage(msg, connection, method);
-                if (cfg.Verbose && result != NetSendResult.Sent && result != NetSendResult.Queued)
-                    Log.Warn("send " + type + " returned " + result + " for " + connection.RemoteEndPoint);
+                if (cfg.Verbose && type == Proto.P.ServerStats)
+                    Log.Debug("stats sent to " + connection.RemoteEndPoint + " result " + result +
+                              ", " + msg.LengthBytes + " bytes");
             }
             catch (Exception e) { Log.Warn("send failed to " + connection.RemoteEndPoint + ": " + e.Message); }
         }
