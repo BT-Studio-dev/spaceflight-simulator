@@ -1,0 +1,70 @@
+name: Inspect the uploaded APK
+
+# The Android build in this repo's releases was produced outside CI, so the only
+# trustworthy description of it is the archive itself. This job downloads it,
+# reads AndroidManifest.xml, the native ABIs and the signing blocks, and commits
+# the result to android/APK-REPORT.md so the answer is reviewable and diffable.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/apk-inspect.yml"
+      - ".github/scripts/apk_report.py"
+
+permissions:
+  contents: write
+
+jobs:
+  inspect-apk:
+    name: Report package, versionCode, SDK and signing
+    runs-on: ubuntu-latest
+    env:
+      APK_PATTERN: "*.apk"
+      # Prefix of the sha256 shown in the release UI for the 1.7.00.0 file.
+      EXPECT_SHA256_PREFIX: "75bf1d2dce4580bd21b66b3095bef5"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Self-test the reader
+        run: python3 .github/scripts/apk_report.py --self-test
+
+      - name: Download the released APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/apk"
+          gh release download r --repo "$GITHUB_REPOSITORY" \
+            --pattern "$APK_PATTERN" --dir "$RUNNER_TEMP/apk" --clobber
+          ls -l "$RUNNER_TEMP/apk"
+
+      - name: Inspect
+        run: |
+          set -euo pipefail
+          apk=$(ls "$RUNNER_TEMP"/apk/*.apk | head -n 1)
+          python3 .github/scripts/apk_report.py "$apk" \
+            --expect-sha256-prefix "$EXPECT_SHA256_PREFIX" \
+            --baseline android/apk-baseline.json \
+            --out android/APK-REPORT.md \
+            --json android/apk-report.json
+          {
+            echo ""
+            cat android/APK-REPORT.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the report
+        run: |
+          set -euo pipefail
+          git config user.name "apk-inspect"
+          git config user.email "apk-inspect@users.noreply.github.com"
+          git add android/APK-REPORT.md android/apk-report.json android/apk-baseline.json
+          if git diff --cached --quiet; then
+            echo "report unchanged, nothing to commit"
+            exit 0
+          fi
+          git commit -m "android: refresh APK report [apk-report]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

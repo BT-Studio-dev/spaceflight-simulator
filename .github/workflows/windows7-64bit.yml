@@ -12,7 +12,7 @@ permissions:
 jobs:
   build-rust-win7-booster:
     # Setup/diagnostics-only runs must not overwrite the published game release.
-    if: github.event_name != 'push' || (!contains(github.event.head_commit.message, '[multiplayer-setup-only]') && !contains(github.event.head_commit.message, '[diagnostics-only]') && !contains(github.event.head_commit.message, '[combined-multiplayer-only]') && !contains(github.event.head_commit.message, '[lan-host-only]'))
+    if: github.event_name != 'push' || (!contains(github.event.head_commit.message, '[multiplayer-setup-only]') && !contains(github.event.head_commit.message, '[diagnostics-only]') && !contains(github.event.head_commit.message, '[combined-multiplayer-only]') && !contains(github.event.head_commit.message, '[lan-host-only]') && !contains(github.event.head_commit.message, '[apk-report]'))
     name: Verify Existing Windows 7 x64 Booster
     runs-on: windows-2022
 
