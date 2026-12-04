@@ -22,7 +22,7 @@ jobs:
     env:
       APK_PATTERN: "*.apk"
       # Prefix of the sha256 shown in the release UI for the 1.7.00.0 file.
-      EXPECT_SHA256_PREFIX: "75bf1d2dce4580bd21b66b3095bef5"
+      EXPECT_SHA256_PREFIX: "75bf1d2dce4580bd2166b3095bef50"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

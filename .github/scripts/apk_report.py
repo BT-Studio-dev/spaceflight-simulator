@@ -280,15 +280,30 @@ def verdict(report, baseline=None, expect_prefix=None):
                      % (report["minSdk"], report.get("targetSdk"), report["minSdk"]))
     if report.get("signing_schemes"):
         lines.append("**Signing:** %s. Replacing an installed app requires the *same* signing "
-                     "certificate; a different key means \"App not installed\" until the old "
-                     "copy is uninstalled." % ", ".join(report["signing_schemes"]))
+                     "certificate; a modified build is signed with a different key than the "
+                     "Play Store copy, so it means \"App not installed\" until the installed "
+                     "copy is uninstalled (back up `Android/media/%s/files/Saving` first)."
+                     % (", ".join(report["signing_schemes"]), report.get("package")))
     else:
         lines.append("**Signing:** none found — an unsigned APK cannot be installed at all.")
-    if report.get("abis"):
-        lines.append("**Native ABIs:** %s%s" % (
-            ", ".join(report["abis"]),
-            " (64-bit only: needs arm64 hardware)" if report["abis"] and all(
-                a.endswith("64") for a in report["abis"]) else ""))
+    abis = report.get("abis") or []
+    if abis:
+        is64 = ["64" in a for a in abis]
+        if all(is64):
+            kind = "64-bit only"
+            tail = (" — runs on any phone from the last several years, but a 32-bit phone "
+                    "cannot install it.")
+        elif not any(is64):
+            kind = "32-bit only"
+            tail = (" — **this is the usual \"App not installed\" / \"not compatible\" cause**: "
+                    "chipsets that dropped 32-bit support (Pixel 7 and newer, most Snapdragon 8 "
+                    "Gen 2+ flagships, Android 14+ 64-bit-only devices) refuse this APK no matter "
+                    "what you do. It also caps the app near 3-4 GB of address space, which is "
+                    "where big saves stutter.")
+        else:
+            kind = "mixed 32/64-bit"
+            tail = " — fine either way."
+        lines.append("**Native ABIs:** %s (%s)%s" % (", ".join(abis), kind, tail))
     if report.get("dex_files"):
         lines.append("**Code:** %d dex file(s)%s." % (
             len(report["dex_files"]), ", Unity IL2CPP native runtime" if report.get("unity_il2cpp") else ""))

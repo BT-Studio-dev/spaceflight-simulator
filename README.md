@@ -11,6 +11,16 @@ Complete portable **64-bit (`x64`) Windows** build of **Spaceflight Simulator `v
 | **[`SFS-1.6.00.16-Experimental-Play-Update.zip`](https://github.com/BT-Studio-dev/spaceflight-simulator/releases/download/r/SFS-1.6.00.16-Experimental-Play-Update.zip)** | Windows 7 SP1 / 8.1 / 10 / 11 (`64-bit / x64`) | **Recommended: one download with everything** — the game, the SFS NEW WORLD multiplayer client and the experimental LAN server in `SFS-NEW-WORLD-Experimental-LAN-Server\` (run `Play-LAN.cmd` inside it). |
 | **[`SFS-1.6.00.16-Windows7-x64-Complete.zip`](https://github.com/BT-Studio-dev/spaceflight-simulator/releases/download/r/SFS-1.6.00.16-Windows7-x64-Complete.zip)** | Windows 7 SP1 / 8.1 / 10 / 11 (`64-bit / x64`) | Ready-to-play standalone x64 build with `SFS_Win7_FPS_Booster.exe`, hybrid Win 7/10/11 `win7fix.dll`, `icu.dll`, blur-free batched UI cards, 1:1 mouse & card/part click fixes, old-to-new GPU auto-tiering, and Challenge Mode `Cheats`. |
 
+
+## Android build (informational)
+
+The `.apk` in the release is **not built by this repository** (there is no Android source tree here), so CI inspects the published archive and commits the findings instead of advertising guesses:
+
+* **[`android/APK-REPORT.md`](android/APK-REPORT.md)** — package `com.StefMorojna.SpaceflightSimulator`, versionCode `1139`, minSdk `23`, signing schemes, sha256, plus the verdict on installing over an existing copy.
+* **[`android/README.md`](android/README.md)** — why "App not installed" happens, and how to read any APK yourself with `python3 .github/scripts/apk_report.py game.apk`.
+
+Headline facts: the published APK carries **only `armeabi-v7a` (32-bit)** native code, so 64-bit-only hardware (Pixel 7+, Snapdragon 8 Gen 2+ flagships) refuses it, and it is signed with a key that is not the Play Store one — uninstall the Store copy (after backing up `Android/media/com.StefMorojna.SpaceflightSimulator/files/Saving`) before installing. Multiplayer is desktop-only: the NEW WORLD mod is a Windows .NET DLL and the LAN server targets the Windows game.
+
 ---
 
 ## Quick Start (Windows 7 / 10 / 11 64-bit)
