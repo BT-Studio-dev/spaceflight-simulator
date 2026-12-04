@@ -105,6 +105,10 @@ namespace NewWorldLanTest
         {
             var cfg = new NetPeerConfiguration(AppIdentifier);
             cfg.EnableMessageType(NetIncomingMessageType.UnconnectedData);
+            cfg.EnableMessageType(NetIncomingMessageType.DebugMessage);
+            cfg.EnableMessageType(NetIncomingMessageType.VerboseDebugMessage);
+            cfg.EnableMessageType(NetIncomingMessageType.ErrorMessage);
+            cfg.EnableMessageType(NetIncomingMessageType.WarningMessage);
             var client = new NetClient(cfg);
             client.Start();
 
@@ -186,7 +190,14 @@ namespace NewWorldLanTest
                 NetIncomingMessage im;
                 while ((im = client.ReadMessage()) != null)
                 {
-                    if (im.MessageType != NetIncomingMessageType.StatusChanged) continue;
+                    if (im.MessageType == NetIncomingMessageType.Data) continue;
+                    if (im.MessageType != NetIncomingMessageType.StatusChanged)
+                    {
+                        string detail = "";
+                        try { detail = im.ReadString(); } catch { }
+                        Console.WriteLine("  lidgren " + im.MessageType + ": " + detail);
+                        continue;
+                    }
                     var status = (NetConnectionStatus)im.ReadByte();
                     string reason = im.LengthBytes > 1 ? TryReadString(im) : "";
                     if (status == NetConnectionStatus.Connected) return;
