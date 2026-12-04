@@ -9,10 +9,10 @@ This is an independent reimplementation of the wire protocol for
 interoperability. It is **not** made, endorsed or supported by the SFS NEW WORLD
 author, and it ships no part of the mod.
 
-> Status: **work in progress, untested in a real session.** The packet layouts,
-> port numbers, discovery strings and version numbers below were read out of the
-> shipped client assembly, so the handshake and room flow should be right, but
-> in-game synchronisation still needs testing on a real Windows machine.
+> Status: **work in progress.** The packet layouts, ports, discovery strings and
+> version numbers were read out of the shipped client assembly; the handshake,
+> room and chat flow are covered by a headless protocol test in CI, but in-game
+> synchronisation still needs testing on a real Windows machine.
 
 ---
 
@@ -54,6 +54,37 @@ author, and it ships no part of the mod.
 5. Tell friends the address printed in the server window, e.g. `192.168.1.20:9806`.
    They use the same steps; if the LAN scan finds nothing they press
    **Add server** and enter that address.
+
+## What the server window shows
+
+Every line is `time  LEVEL  message`, with the level coloured so a busy console
+stays readable (`INFO` grey, `JOIN` green, `LEAVE` cyan, `CHAT` magenta, `WARN`
+yellow, `ERROR` red, `DEBUG` dark grey and only with `--verbose`):
+
+```
+SFS NEW WORLD  -  LAN server (experimental)
+protocol 6  |  mod 1.0.0-beta.1  |  unofficial, not made or endorsed by the mod author
+------------------------------------------------------------------------------
+  name        LAN World
+  game port   9806   UDP, players connect here
+  discovery   9807   UDP, needed for 'Refresh (LAN)'
+  players     8 max, 8 per room, 16 rooms
+  password    none
+  address     192.168.1.20:9806
+              127.0.0.1:9806
+------------------------------------------------------------------------------
+12:04:01 INFO  ready - keep this window open while playing, Ctrl+C stops the server
+12:04:31 INFO  join request from 192.168.1.31:52004 - 'Alice' (game 1.6.00.16, mod 1.0.0-beta.1)
+12:04:31 JOIN  'Alice' (#0) connected   1/8
+12:04:33 JOIN  'Alice' (#0) entered #1 'LAN World'   1/8
+12:04:40 CHAT  Alice: here we go
+12:05:12 JOIN  'Bob' (#1) connected   2/8
+12:05:14 INFO  'Bob' built a rocket - id #1 (local 0)
+12:21:09 LEAVE 'Bob' (#1) disconnected
+```
+
+Refusals are one warning line followed by nothing else, for example
+`12:09:02 WARN  refused 192.168.1.77:51890 - Wrong password.`
 
 ## Firewall
 

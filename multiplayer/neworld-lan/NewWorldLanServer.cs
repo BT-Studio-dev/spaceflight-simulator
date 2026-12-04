@@ -191,24 +191,78 @@ namespace NewWorldLan
 
     internal static class Log
     {
+        const string TimeFormat = "HH:mm:ss";
+        // Continuation lines of a multi-line message line up under the text column.
+        const string ContinuationIndent = "                ";
+
         static readonly object Gate = new object();
         public static volatile bool Verbose;
 
-        public static void Info(string m) { Write(ConsoleColor.Gray, "info", m); }
-        public static void Warn(string m) { Write(ConsoleColor.Yellow, "warn", m); }
-        public static void Error(string m) { Write(ConsoleColor.Red, "error", m); }
-        public static void Debug(string m) { if (Verbose) Write(ConsoleColor.DarkGray, "debug", m); }
+        public static void Info(string m) { Write("INFO ", ConsoleColor.DarkGray, ConsoleColor.Gray, m); }
+        public static void Warn(string m) { Write("WARN ", ConsoleColor.DarkYellow, ConsoleColor.Yellow, m); }
+        public static void Error(string m) { Write("ERROR", ConsoleColor.DarkRed, ConsoleColor.Red, m); }
+        public static void Debug(string m) { if (Verbose) Write("DEBUG", ConsoleColor.DarkGray, ConsoleColor.DarkGray, m); }
 
-        static void Write(ConsoleColor color, string level, string message)
+        // Host-visible events get their own colours so a busy console stays readable.
+        public static void Join(string m) { Write("JOIN ", ConsoleColor.DarkGreen, ConsoleColor.Green, m); }
+        public static void Leave(string m) { Write("LEAVE", ConsoleColor.DarkCyan, ConsoleColor.Cyan, m); }
+
+        public static void Chat(string who, string text)
         {
             lock (Gate)
             {
-                ConsoleColor old = Console.ForegroundColor;
-                Console.ForegroundColor = color;
-                Console.Write(DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + " [" + level + "] ");
-                Console.ForegroundColor = old;
-                Console.WriteLine(message);
+                Prefix("CHAT ", ConsoleColor.DarkMagenta);
+                Console.ForegroundColor = ConsoleColor.Magenta;
+                Console.Write((who ?? "?") + ": ");
+                Console.ForegroundColor = ConsoleColor.White;
+                Console.WriteLine((text ?? "").Replace("\r", ""));
+                Console.ResetColor();
             }
+        }
+
+        public static void Rule()
+        {
+            lock (Gate)
+            {
+                Console.ForegroundColor = ConsoleColor.DarkGray;
+                Console.WriteLine(new string('-', 78));
+                Console.ResetColor();
+            }
+        }
+
+        // Aligned label/value rows for the start-up block.
+        public static void Field(string label, string value)
+        {
+            lock (Gate)
+            {
+                Console.ForegroundColor = ConsoleColor.DarkGray;
+                Console.Write("  " + (label ?? "").PadRight(12));
+                Console.ForegroundColor = ConsoleColor.White;
+                Console.WriteLine(value ?? "");
+                Console.ResetColor();
+            }
+        }
+
+        static void Write(string tag, ConsoleColor tagColor, ConsoleColor textColor, string message)
+        {
+            lock (Gate)
+            {
+                Prefix(tag, tagColor);
+                Console.ForegroundColor = textColor;
+                string body = (message ?? "").Replace("\r\n", "\n").Replace("\r", "\n");
+                Console.WriteLine(body.Replace("\n", "\n" + ContinuationIndent));
+                Console.ResetColor();
+            }
+        }
+
+        static void Prefix(string tag, ConsoleColor tagColor)
+        {
+            Console.ForegroundColor = ConsoleColor.DarkGray;
+            Console.Write(DateTime.Now.ToString(TimeFormat, CultureInfo.InvariantCulture));
+            Console.Write(' ');
+            Console.ForegroundColor = tagColor;
+            Console.Write(tag);
+            Console.Write(' ');
         }
     }
 
@@ -299,13 +353,18 @@ namespace NewWorldLan
             running = true;
             loopThread.Start();
             tickThread.Start();
-            Log.Info("SFS NEW WORLD LAN server listening on UDP " + peer.Port + ".");
-            Log.Info("LAN discovery replies on UDP " + cfg.DiscoveryPort + " (" + Proto.DiscoveryMagic + ").");
-            Log.Info("Name: " + cfg.Name + " | max players: " + cfg.MaxPlayers +
-                     " | password: " + (cfg.Password.Length == 0 ? "none" : "set") + ".");
-            foreach (string ip in LocalAddresses())
-                Log.Info("Friends can enter this address: " + ip + ":" + peer.Port);
-            Log.Info("Press Ctrl+C to stop. Keep this window open while playing.");
+            Log.Rule();
+            Log.Field("name", cfg.Name);
+            Log.Field("game port", peer.Port + "   UDP, players connect here");
+            Log.Field("discovery", cfg.DiscoveryPort + "   UDP, needed for 'Refresh (LAN)'");
+            Log.Field("players", cfg.MaxPlayers + " max, " + cfg.DefaultRoomSize + " per room, " + cfg.MaxRooms + " rooms");
+            Log.Field("password", cfg.Password.Length == 0 ? "none" : "set - kept as plain text in server.cfg");
+            List<string> addresses = LocalAddresses();
+            Log.Field("address", addresses[0] + ":" + peer.Port);
+            for (int i = 1; i < addresses.Count; i++)
+                Log.Field("", addresses[i] + ":" + peer.Port);
+            Log.Rule();
+            Log.Info("ready - keep this window open while playing, Ctrl+C stops the server");
         }
 
         public void Stop()
@@ -415,7 +474,7 @@ namespace NewWorldLan
             }
             else if (status == NetConnectionStatus.Connected)
             {
-                Log.Info("Connection established from " + connection.RemoteEndPoint + ".");
+                Log.Info("handshake complete for " + connection.RemoteEndPoint);
                 if (cfg.AutoJoinDefaultRoom) AutoJoinDefaultRoomFor(connection);
             }
             else
@@ -485,8 +544,8 @@ namespace NewWorldLan
                 return;
             }
 
-            Log.Info("Join request from " + connection.RemoteEndPoint + ": '" + username +
-                     "' game " + (gameVersion ?? "?") + " mod " + (modVersion ?? "?"));
+            Log.Info("join request from " + connection.RemoteEndPoint + " - '" + username +
+                     "' (game " + (gameVersion ?? "?") + ", mod " + (modVersion ?? "?") + ")");
 
             lock (gate)
             {
@@ -535,13 +594,13 @@ namespace NewWorldLan
                 connection.Approve(approve);
 
                 players[connection] = player;
-                Log.Info("Approved '" + username + "' as player #" + player.Id + " (" + players.Count + "/" + cfg.MaxPlayers + ").");
+                Log.Join("'" + username + "' (#" + player.Id + ") connected   " + players.Count + "/" + cfg.MaxPlayers);
             }
         }
 
         void Deny(NetConnection connection, string reason)
         {
-            Log.Warn("Denied " + connection.RemoteEndPoint + ": " + reason);
+            Log.Warn("refused " + connection.RemoteEndPoint + " - " + reason);
             try { connection.Deny(reason); } catch { }
         }
 
@@ -684,7 +743,7 @@ namespace NewWorldLan
                 if (isPrivate) room.Code = MakeCode();
                 rooms[room.Id] = room;
 
-                Log.Info("'" + player.Name + "' created room #" + room.Id + " '" + room.Name + "'.");
+                Log.Info("'" + player.Name + "' created room #" + room.Id + " '" + room.Name + "'");
                 JoinRoom(player, room, "");
                 BroadcastRoomList();
             }
@@ -767,7 +826,8 @@ namespace NewWorldLan
                 SendRaw(player.Connection, (byte)Proto.P.CreateRocket, rocket.CreatePayload, NetDeliveryMethod.ReliableOrdered);
             }
 
-            Log.Info("'" + player.Name + "' joined room #" + room.Id + " (" + room.Members.Count + "/" + room.MaxPlayers + ").");
+            Log.Join("'" + player.Name + "' (#" + player.Id + ") entered #" + room.Id + " '" + room.Name + "'   " +
+                     room.Members.Count + "/" + room.MaxPlayers);
         }
 
         void OnLeaveRoom(PlayerRec player)
@@ -796,7 +856,7 @@ namespace NewWorldLan
                 if (room.OwnerId == player.Id && room.Id != 1)
                 {
                     rooms.Remove(room.Id);
-                    Log.Info("Room #" + room.Id + " removed (owner left).");
+                    Log.Info("room #" + room.Id + " closed because its owner left");
                 }
             }
             else if (room.OwnerId == player.Id)
@@ -815,7 +875,7 @@ namespace NewWorldLan
             NetOutgoingMessage msg = NewMessage(Proto.P.RoomJoinDenied);
             msg.Write(reason);
             SendTo(player.Connection, msg, NetDeliveryMethod.ReliableOrdered);
-            Log.Info("Room request from '" + player.Name + "' denied: " + reason);
+            Log.Info("refused room request from '" + player.Name + "' - " + reason);
         }
 
         void BroadcastRoomList()
@@ -876,7 +936,8 @@ namespace NewWorldLan
                 if (!players.TryGetValue(connection, out player)) return;
                 players.Remove(connection);
 
-                Log.Info("'" + player.Name + "' disconnected" + (string.IsNullOrEmpty(reason) ? "." : (": " + reason)));
+                Log.Leave("'" + player.Name + "' (#" + player.Id + ") disconnected" +
+                          (string.IsNullOrEmpty(reason) ? "" : (" - " + reason)));
 
                 if (player.RoomId >= 0)
                 {
@@ -935,7 +996,7 @@ namespace NewWorldLan
             if (string.IsNullOrWhiteSpace(message)) return;
             if (message.Length > 400) message = message.Substring(0, 400);
 
-            Log.Info("[" + player.Name + "] " + message);
+            Log.Chat(player.Name, message);
 
             NetOutgoingMessage outMsg = NewMessage(Proto.P.SendChatMessage);
             outMsg.Write(player.Id);            // server-authoritative sender id
@@ -1025,7 +1086,7 @@ namespace NewWorldLan
                     known.RoomId = player.RoomId;
                     known.OwnerId = player.Id;
                     rockets[globalId] = known;
-                    Log.Info("'" + player.Name + "' launched rocket #" + globalId + " (local " + localId + ").");
+                    Log.Info("'" + player.Name + "' built a rocket - id #" + globalId + " (local " + localId + ")");
                 }
                 known.CreatePayload = payload;
                 known.LastUpdate = Now();
@@ -1400,16 +1461,18 @@ namespace NewWorldLan
 
         static void Shutdown()
         {
-            Log.Info("Stopping...");
+            Log.Info("stopping...");
             if (serverInstance != null) serverInstance.Stop();
             Environment.Exit(0);
         }
 
         static void Banner()
         {
-            Console.WriteLine("SFS NEW WORLD - LAN server (experimental)");
-            Console.WriteLine("Protocol " + Proto.ProtocolVersion + " | mod " + Proto.ModVersion + " | not affiliated with the mod author");
-            Console.WriteLine(new string('-', 72));
+            Console.ForegroundColor = ConsoleColor.Cyan;
+            Console.WriteLine("SFS NEW WORLD  -  LAN server (experimental)");
+            Console.ResetColor();
+            Console.WriteLine("protocol " + Proto.ProtocolVersion + "  |  mod " + Proto.ModVersion +
+                              "  |  unofficial, not made or endorsed by the mod author");
         }
 
         static void Usage()
