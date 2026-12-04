@@ -1163,6 +1163,7 @@ namespace NewWorldLan
                     return;
                 }
                 player.ControlledRocket = rocketId;
+                player.LastAuthoritySignature = int.MinValue;   // always answer a control change
 
                 int controlledId = player.Id;
                 SendToAll(Proto.P.UpdatePlayerControl, NetDeliveryMethod.ReliableOrdered, delegate(NetOutgoingMessage m)
@@ -1741,7 +1742,9 @@ namespace NewWorldLan
             try
             {
                 NetSendResult result = peer.SendMessage(msg, connection, method);
-                if (result != NetSendResult.Sent && result != NetSendResult.Queued)
+                if (result == NetSendResult.FailedNotConnected)
+                    Log.Debug("dropped " + type + " for " + connection.RemoteEndPoint + " (connection closing)");
+                else if (result != NetSendResult.Sent && result != NetSendResult.Queued)
                     Log.Warn("send " + type + " to " + connection.RemoteEndPoint + " returned " + result);
             }
             catch (Exception e) { Log.Warn("send failed to " + connection.RemoteEndPoint + ": " + e.Message); }
