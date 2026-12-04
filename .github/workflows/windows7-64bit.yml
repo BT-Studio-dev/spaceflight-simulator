@@ -184,17 +184,24 @@ jobs:
       - name: Compile NewWorldLanServer.exe (.NET Framework csc)
         shell: pwsh
         run: |
-          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          if (-not (Test-Path $csc)) { throw 'csc.exe not found.' }
-          $output = & $csc /nologo /target:exe /out:multiplayer/neworld-lan/NewWorldLanServer.exe `
-            /r:multiplayer/neworld-lan/Lidgren.Network.dll `
-            multiplayer/neworld-lan/NewWorldLanServer.cs 2>&1 | Out-String
-          Write-Host $output
-          foreach ($line in ($output -split "`n")) {
-            if ($line -match ': (error|warning) CS') { Write-Host "::error::$($line.Trim())" }
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          if (-not (Test-Path -LiteralPath $csc)) { throw "csc.exe not found at $csc" }
+          $args = @(
+            '/nologo',
+            '/target:exe',
+            '/platform:anycpu',
+            '/out:multiplayer/neworld-lan/NewWorldLanServer.exe',
+            '/r:multiplayer/neworld-lan/Lidgren.Network.dll',
+            'multiplayer/neworld-lan/NewWorldLanServer.cs'
+          )
+          $output = & $csc $args 2>&1
+          $code = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $output | ForEach-Object { if ("$_" -ne '') { Write-Host "::error file=multiplayer/neworld-lan/NewWorldLanServer.cs::$_" } }
+            throw "NewWorldLanServer compilation failed (csc exit $code)."
           }
-          if ($LASTEXITCODE -ne 0) { throw 'NewWorldLanServer compilation failed.' }
-          Get-Item multiplayer/neworld-lan/NewWorldLanServer.exe | Format-List Name,Length
+          Get-Item -LiteralPath 'multiplayer/neworld-lan/NewWorldLanServer.exe' | Format-List Name, Length
 
       - name: Start server and probe LAN discovery
         shell: pwsh
