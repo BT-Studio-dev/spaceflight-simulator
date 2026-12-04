@@ -26,8 +26,11 @@ it is the archive itself, so CI reads it and commits the result:
 
 What you get and what you give up:
 
-* download drops from ~87 MB to roughly a third, install footprint from 352 MB to
-  about 265 MB — this is the variant that fits a low-storage phone;
+* install footprint drops from 352 MB to **265.7 MB** (measured), which is the
+  number that decides whether a low-storage phone can install it;
+* the download barely changes (91.1 MB → 90.8 MB): the removed `origin.apk` is
+  almost all padding, so it packs into ~0.3 MB — it only costs disk *after*
+  installation;
 * the signature is new, so it installs only after uninstalling any existing copy;
 * if the licensed build needs that payload to answer signature checks, the game
   may refuse to start — that is precisely why the original stays published and why

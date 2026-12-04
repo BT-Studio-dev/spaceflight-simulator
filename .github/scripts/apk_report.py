@@ -237,7 +237,9 @@ def inspect(path: str):
             report["uncompressed_mb"] = round(uncompressed / (1024.0 * 1024.0), 1)
             biggest = sorted(infos, key=lambda i: i.file_size, reverse=True)[:5]
             report["largest_entries"] = [
-                "%s (%.1f MB)" % (i.filename, i.file_size / (1024.0 * 1024.0))
+                "%s (%.1f MB unpacked, %.1f MB packed)"
+                % (i.filename, i.file_size / (1024.0 * 1024.0),
+                   i.compress_size / (1024.0 * 1024.0))
                 for i in biggest if i.file_size > 0
             ]
         except Exception as exc:
@@ -330,9 +332,10 @@ def verdict(report, baseline=None, expect_prefix=None):
     embedded = [e for e in (report.get("largest_entries") or []) if ".apk (" in e]
     if embedded:
         lines.append("**Embedded APK inside the APK:** %s — this is a signature-killer patch "
-                     "payload (a second, complete copy of an APK). It is never used to play, it "
-                     "roughly triples the install footprint, and stripping it requires "
-                     "re-signing the whole archive."
+                     "payload (a second, complete copy of an APK). Compare its packed size with "
+                     "its unpacked size: it costs almost nothing to download but is written out "
+                     "in full on install, so it inflates the footprint without inflating the "
+                     "file. Stripping it needs the archive re-signed."
                      % "; ".join(embedded))
     if report.get("features"):
         lines.append("**Declared hardware features:** %s. A phone that lacks one of these is "
