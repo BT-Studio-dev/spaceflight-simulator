@@ -1514,6 +1514,18 @@ namespace NewWorldLan
 
         // ------------------------------------------------------------ broadcasts
 
+        string DescribePlayers()
+        {
+            StringBuilder sb = new StringBuilder();
+            foreach (PlayerRec p in players.Values)
+            {
+                sb.Append(p.Name).Append('#').Append(p.Id).Append('/').Append(p.RoomId)
+                  .Append('/').Append(p.Connection == null ? "null" : p.Connection.Status.ToString())
+                  .Append(' ');
+            }
+            return sb.ToString();
+        }
+
         void SendStats()
         {
             int roomCount = rooms.Count;
@@ -1523,6 +1535,7 @@ namespace NewWorldLan
 
             int playerCount = players.Count;
             int maxPlayers = cfg.MaxPlayers;
+            if (cfg.Verbose) Log.Debug("stats: " + playerCount + " recipient(s): " + DescribePlayers());
             SendToAll(Proto.P.ServerStats, NetDeliveryMethod.ReliableOrdered, delegate(NetOutgoingMessage msg)
             {
                 msg.Write(playerCount);
@@ -1657,7 +1670,12 @@ namespace NewWorldLan
             NetOutgoingMessage msg = peer.CreateMessage();
             msg.Write((byte)type);
             body(msg);
-            try { peer.SendMessage(msg, connection, method); }
+            try
+            {
+                NetSendResult result = peer.SendMessage(msg, connection, method);
+                if (cfg.Verbose && result != NetSendResult.Sent && result != NetSendResult.Queued)
+                    Log.Warn("send " + type + " returned " + result + " for " + connection.RemoteEndPoint);
+            }
             catch (Exception e) { Log.Warn("send failed to " + connection.RemoteEndPoint + ": " + e.Message); }
         }
 
