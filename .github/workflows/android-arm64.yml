@@ -51,6 +51,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
+          set +e   # GitHub runs steps with -e; we want to keep going and report rc
           exec > >(tee /tmp/build.log) 2>&1
           set -x
           rc=0
