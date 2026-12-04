@@ -41,6 +41,8 @@
     "android.hardware.touchscreen.multitouch (optional)",
     "android.hardware.touchscreen.multitouch.distinct (optional)"
   ],
+  "legacy_external_storage": null,
+  "has_write_external": false,
   "permissions": [
     "android.permission.ACCESS_ADSERVICES_AD_ID",
     "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
