@@ -17,11 +17,11 @@
   "uncompressed_bytes": 369380591,
   "uncompressed_mb": 352.3,
   "largest_entries": [
-    "assets/SignatureKiller/origin.apk (86.5 MB)",
-    "lib/armeabi-v7a/libil2cpp.so (46.4 MB)",
-    "lib/armeabi-v7a/libunity.so (14.7 MB)",
-    "assets/bin/Data/Managed/Metadata/global-metadata.dat (8.1 MB)",
-    "classes2.dex (7.7 MB)"
+    "assets/SignatureKiller/origin.apk (86.5 MB unpacked, 86.5 MB packed)",
+    "lib/armeabi-v7a/libil2cpp.so (46.4 MB unpacked, 14.4 MB packed)",
+    "lib/armeabi-v7a/libunity.so (14.7 MB unpacked, 7.9 MB packed)",
+    "assets/bin/Data/Managed/Metadata/global-metadata.dat (8.1 MB unpacked, 2.4 MB packed)",
+    "classes2.dex (7.7 MB unpacked, 2.8 MB packed)"
   ],
   "v1_signers": [
     "META-INF/ANDROID.RSA"
