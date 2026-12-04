@@ -903,11 +903,19 @@ namespace NewWorldLan
             Log.Debug("sending RoomJoined to '" + player.Name + "' for room #" + room.Id + " (" + joined.LengthBytes + " bytes).");
             SendTo(player.Connection, joined, NetDeliveryMethod.ReliableOrdered);
 
+            if (room.OwnerId < 0)
+            {
+                // The server-made room has no owner, and a room whose members all
+                // left gives its ownership back. The first player back in owns it.
+                room.OwnerId = player.Id;
+                Log.Info("'" + player.Name + "' now owns room #" + room.Id + " '" + room.Name + "'");
+            }
+
             NetOutgoingMessage owner = NewMessage(Proto.P.RoomOwner);
             owner.Write(room.Id);
             owner.Write(room.OwnerId);
             owner.Write(room.OwnerId >= 0 ? NameOf(room.OwnerId) : "");
-            SendTo(player.Connection, owner, NetDeliveryMethod.ReliableOrdered);
+            BroadcastRoom(room.Id, owner, NetDeliveryMethod.ReliableOrdered, -1);
 
             SendPlayerList(player);
 
@@ -954,7 +962,8 @@ namespace NewWorldLan
 
             if (room.Members.Count == 0)
             {
-                if (room.OwnerId == player.Id && room.Id != 1)
+                room.OwnerId = -1;
+                if (room.Id != 1)
                 {
                     rooms.Remove(room.Id);
                     Log.Info("room #" + room.Id + " closed because its owner left");

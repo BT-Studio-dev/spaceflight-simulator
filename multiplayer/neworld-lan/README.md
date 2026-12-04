@@ -92,7 +92,9 @@ spaces around `=`, or the server was not restarted).
 
 ## Rooms, owners and admins
 
-* **Create a room and you own it.** The owner's name appears in the room list and
+* **The first player in a room owns it.** Create a room and you own it; if the
+  server made the room (`roomname=`), whoever joins it first takes it, and a room
+  whose members all left gives ownership back to the next player who joins. The owner's name appears in the room list and
   the ROOMS panel, and `ROOM OWNER` packets are sent to everyone in the room.
 * If the owner leaves, ownership moves to the player who has been in the room
   longest, and the change is broadcast.
