@@ -43,20 +43,30 @@ jobs:
           ls -l "$RUNNER_TEMP/apk"
 
       - name: Inspect
+        # Diagnostics are committed even when the reader fails, so a failure is
+        # readable in the repository instead of buried in a log.
         run: |
-          set -euo pipefail
+          set -uo pipefail
           apk=$(ls "$RUNNER_TEMP"/apk/*.apk | head -n 1)
           python3 .github/scripts/apk_report.py "$apk" \
             --expect-sha256-prefix "$EXPECT_SHA256_PREFIX" \
             --baseline android/apk-baseline.json \
-            --out android/APK-REPORT.md \
-            --json android/apk-report.json
+            --json android/apk-report.json > /tmp/apk.out 2> /tmp/apk.err
+          code=$?
+          mkdir -p android
           {
-            echo ""
-            cat android/APK-REPORT.md
-          } >> "$GITHUB_STEP_SUMMARY"
+            cat /tmp/apk.out
+            if [ -s /tmp/apk.err ]; then
+              printf '\n### Diagnostics (exit %s)\n\n```\n' "$code"
+              cat /tmp/apk.err
+              printf '```\n'
+            fi
+          } > android/APK-REPORT.md
+          cat android/APK-REPORT.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
 
       - name: Commit the report
+        if: always()
         run: |
           set -euo pipefail
           git config user.name "apk-inspect"

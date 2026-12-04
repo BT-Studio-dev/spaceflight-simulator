@@ -128,10 +128,16 @@ def parse_axml(buf: bytes):
         except ValueError:
             break
         if ctype == RES_STRING_POOL:
-            strings = _parse_string_pool(buf, off, header_size)
+            try:
+                strings = _parse_string_pool(buf, off, header_size)
+            except Exception as exc:  # keep going with whatever we have
+                print("warning: string pool unreadable at %d (%s)" % (off, exc), file=sys.stderr)
         elif ctype == RES_XML_RESOURCE_MAP:
-            count = (size - header_size) // 4
-            resmap = list(struct.unpack_from("<%dI" % count, buf, off + header_size))
+            count = max(0, (size - header_size) // 4)
+            try:
+                resmap = list(struct.unpack_from("<%dI" % count, buf, off + header_size)) if count else []
+            except Exception:
+                resmap = []
         elif ctype == RES_XML_START_ELEMENT:
             ext = off + header_size
             (_ns, name_idx, attr_start, attr_size, attr_count, *_rest) = struct.unpack_from(
@@ -143,9 +149,12 @@ def parse_axml(buf: bytes):
             for _ in range(attr_count):
                 if aoff + 20 > len(buf):
                     break
-                (_ans, aname, raw, _tsize, _res0, dtype, data) = struct.unpack_from(
-                    "<IIIHBBI", buf, aoff
-                )
+                try:
+                    (_ans, aname, raw, _tsize, _res0, dtype, data) = struct.unpack_from(
+                        "<IIIHBBI", buf, aoff
+                    )
+                except struct.error:
+                    break
                 key = strings[aname] if aname < len(strings) else ""
                 if not key and aname < len(resmap):
                     key = ATTR_IDS.get(resmap[aname], "attr_0x%08x" % resmap[aname])
@@ -228,7 +237,13 @@ def inspect(path: str):
         if v1:
             report["signer_cert_proxy_sha256"] = hashlib.sha256(zf.read(v1[0])).hexdigest()
         manifest = zf.read("AndroidManifest.xml") if "AndroidManifest.xml" in names else b""
-    elements = parse_axml(manifest) if manifest else []
+    elements = []
+    if manifest:
+        try:
+            elements = parse_axml(manifest)
+        except Exception as exc:
+            print("warning: AndroidManifest.xml unreadable (%s)" % exc, file=sys.stderr)
+            report["manifest_error"] = str(exc)
     manifest_attrs = next((a for n, a in elements if n == "manifest"), {})
     uses_sdk = next((a for n, a in elements if n == "uses-sdk"), {})
     application = next((a for n, a in elements if n == "application"), {})
