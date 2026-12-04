@@ -255,6 +255,7 @@ namespace NewWorldLanTest
                 NetIncomingMessage im;
                 while ((im = client.ReadMessage()) != null)
                 {
+                    Console.WriteLine("  msg " + im.MessageType + " len=" + im.LengthBytes);
                     if (im.MessageType == NetIncomingMessageType.Data) continue;
                     if (im.MessageType != NetIncomingMessageType.StatusChanged)
                     {
@@ -271,7 +272,8 @@ namespace NewWorldLanTest
                 }
                 client.WaitMessage(25);
             }
-            throw new Exception("timed out waiting for Connected");
+            throw new Exception("timed out waiting for Connected (status " + client.ConnectionStatus +
+                ", received " + client.Statistics.ReceivedMessages + ", sent " + client.Statistics.SentMessages + ")");
         }
 
         static string TryReadString(NetIncomingMessage im)
