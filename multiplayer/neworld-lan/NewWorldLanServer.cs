@@ -1006,7 +1006,7 @@ namespace NewWorldLan
                     return;
                 }
 
-                RocketRec known;
+                RocketRec known = null;
                 bool exists = globalId >= 0 && rockets.TryGetValue(globalId, out known) && known.RoomId == player.RoomId;
                 if (!exists)
                 {
@@ -1185,7 +1185,7 @@ namespace NewWorldLan
         {
             if (connection == null || connection.Status != NetConnectionStatus.Connected)
             {
-                peer.Recycle(msg);
+                peer.ReleaseMessage(msg);
                 return;
             }
             peer.SendMessage(msg, connection, method);
@@ -1200,7 +1200,7 @@ namespace NewWorldLan
                 peer.SendMessage(msg, c, method);
                 sent = true;
             }
-            if (!sent) peer.Recycle(msg);
+            if (!sent) peer.ReleaseMessage(msg);
         }
 
         void BroadcastRoom(int roomId, NetOutgoingMessage msg, NetDeliveryMethod method, int exceptPlayerId)
@@ -1214,7 +1214,7 @@ namespace NewWorldLan
                 peer.SendMessage(msg, p.Connection, method);
                 sent = true;
             }
-            if (!sent) peer.Recycle(msg);
+            if (!sent) peer.ReleaseMessage(msg);
         }
 
         static readonly Random Rng = new Random();
