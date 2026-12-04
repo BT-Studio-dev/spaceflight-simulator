@@ -280,6 +280,11 @@ def inspect(path: str):
                     feats = "OpenGL ES %s" % gl
             features.append((feats, required))
     report["features"] = ["%s%s" % (f, "" if req else " (optional)") for f, req in features if f]
+    perms_all = [a.get("name") for n, a in elements if n == "uses-permission" and a.get("name")]
+    report["legacy_external_storage"] = application.get("requestLegacyExternalStorage")
+    report["has_write_external"] = any(
+        p in perms_all for p in ("android.permission.WRITE_EXTERNAL_STORAGE",
+                                 "android.permission.MANAGE_EXTERNAL_STORAGE"))
     report["permissions"] = sorted(
         a.get("name") for n, a in elements if n == "uses-permission" and a.get("name")
     )
@@ -336,6 +341,14 @@ def verdict(report, baseline=None, expect_prefix=None):
                      "entirely padding. It costs disk after installation, not download. "
                      "Stripping it requires re-signing the archive."
                      % "; ".join(embedded))
+    if report.get("has_write_external") is False:
+        lines.append("**Storage on Android 9 and older:** the manifest declares no "
+                     "`WRITE_EXTERNAL_STORAGE`, and `requestLegacyExternalStorage` is %s. "
+                     "Up to API 28 the shared `Android/media/<package>/` folder is only "
+                     "writable with that permission, so Unity logs *\"Falling back to old "
+                     "/data storage\"* and saves live in app-private storage. The game runs; "
+                     "backups then need `adb backup` (or root), not a file manager."
+                     % ("set" if report.get("legacy_external_storage") else "not set"))
     if report.get("features"):
         lines.append("**Declared hardware features:** %s. A phone that lacks one of these is "
                      "refused by the installer or hidden in the Play Store."

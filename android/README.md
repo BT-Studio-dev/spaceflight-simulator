@@ -148,6 +148,26 @@ arguments for the phone's model, Android SDK and ABI list plus a verdict, or pas
 APK path (`adb-check.cmd "%USERPROFILE%\Downloads\(...).apk"`) to also run
 `adb install -r` and translate the failure code.
 
+### Unity logs `Falling back to old /data storage` (Android 9 and older)
+
+```
+IOException: Permission denied
+Access to the path '/storage/emulated/0/Android/media/com.StefMorojna.SpaceflightSimulator/' is denied.
+  at AndroidMigration.TryMigrateFiles()
+```
+
+Harmless on an old phone, and expected: the manifest targets API 36 and declares no
+`WRITE_EXTERNAL_STORAGE`. Up to API 28 the shared `Android/media/<package>/` folder
+only accepts writes with that permission, so the game cannot create it and uses
+app-private storage instead. It runs normally; what changes is where the worlds live:
+
+* saves are inside `/data/data/com.StefMorojna.SpaceflightSimulator/files/` — invisible
+  to a file manager, and deleted when the app is uninstalled or "clear data" is used;
+* to keep a copy, use `adb backup -f sfs.ab com.StefMorojna.SpaceflightSimulator`
+  (needs USB debugging, works on 8.1), or copy the folder with root;
+* `Android/media/.../files/Saving` stays empty on this build, so instructions that say
+  "back up that folder" do not apply here.
+
 ### `INSTALL_FAILED_VERIFICATION_FAILURE`
 
 Good news when you see it: the CPU and Android version are fine, a *verifier*
