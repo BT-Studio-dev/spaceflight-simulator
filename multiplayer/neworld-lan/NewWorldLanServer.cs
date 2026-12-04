@@ -19,6 +19,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -365,9 +366,12 @@ namespace NewWorldLan
             }
         }
 
+        // Stopwatch keeps counting past the 24.9 day wrap of Environment.TickCount.
+        static readonly Stopwatch Clock = Stopwatch.StartNew();
+
         static double Now()
         {
-            return (double)Environment.TickCount / 1000.0;
+            return Clock.Elapsed.TotalSeconds;
         }
 
         // ------------------------------------------------------------- incoming
@@ -1191,12 +1195,18 @@ namespace NewWorldLan
 
         void BroadcastAll(NetOutgoingMessage msg, NetDeliveryMethod method)
         {
-            // Lidgren recycles an outgoing message once every send has completed,
-            // so the same instance may be handed to several connections.
-            foreach (NetConnection c in peer.Connections)
+            // Iterate our own table: peer.Connections is owned by the network thread
+            // and may be modified while we are sending. Lock is re-entrant, so
+            // callers that already hold it are fine. Lidgren recycles an outgoing
+            // message once every send has completed, so one instance may be handed
+            // to several connections.
+            lock (gate)
             {
-                if (c.Status != NetConnectionStatus.Connected) continue;
-                peer.SendMessage(msg, c, method);
+                foreach (PlayerRec p in players.Values)
+                {
+                    if (p.Connection.Status != NetConnectionStatus.Connected) continue;
+                    peer.SendMessage(msg, p.Connection, method);
+                }
             }
         }
 
