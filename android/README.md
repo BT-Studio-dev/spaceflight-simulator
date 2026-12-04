@@ -36,6 +36,24 @@ What you get and what you give up:
   may refuse to start — that is precisely why the original stays published and why
   this one is labelled pre-release/experimental.
 
+## Which beta is this? (why FPS complaints move on their own)
+
+The 1.7.00.0 line is still shipping betas, and several of them are lag fixes rather
+than content — from the maintainer's channel:
+
+| build | relevant fixes |
+| :--- | :--- |
+| b1279 | instanced part rendering disabled (lag on large builds), ½-res flames and smoke, legacy engine / gizmo / Albatross fixes |
+| b1282 | **Steam only**: UI tools placement, PDB loading, mod auto-update, mod dependency handling |
+| b1284 | **huge lagspike when entering build**, lag with large builds in-flight and in orbit, VAB flame layering, selection outlines not rendering on old phones, corrupt-save handling |
+
+So "low FPS / lagging" is frequently a *build* question, not a settings question: a
+1.7.00.0 snapshot older than b1284 still carries the build-entry lagspike and the
+large-build stutter. Replace the `.apk` in release `r` with the newest beta and CI
+picks it up by itself — both `apk-inspect` (daily, plus on push) and `android-slim`
+now read **the newest `.apk` in the release** instead of a hard-coded filename, and
+the report advances `apk-baseline.json` when the `versionCode` goes up.
+
 ## 64-bit phones (arm64-v8a only)
 
 Nothing here can be produced from the 32-bit archives alone — but the patch is dex

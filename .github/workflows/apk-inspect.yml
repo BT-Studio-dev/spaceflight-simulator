@@ -7,6 +7,8 @@ name: Inspect the uploaded APK
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * *"   # a newly uploaded .apk gets reported without a push
   push:
     paths:
       - ".github/workflows/apk-inspect.yml"
@@ -21,8 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       APK_PATTERN: "*.apk"
-      # Prefix of the sha256 shown in the release UI for the 1.7.00.0 file.
-      EXPECT_SHA256_PREFIX: "75bf1d2dce4580bd2166b3095bef50"
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -38,8 +39,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/apk"
+          asset=$(gh release view r --repo "$GITHUB_REPOSITORY" --json assets \
+            -q '[.assets[] | select(.name|endswith(".apk"))] | sort_by(.updatedAt) | last | .name')
+          echo "newest apk in release r: $asset"
           gh release download r --repo "$GITHUB_REPOSITORY" \
-            --pattern "$APK_PATTERN" --dir "$RUNNER_TEMP/apk" --clobber
+            --pattern "$asset" --dir "$RUNNER_TEMP/apk" --clobber
           ls -l "$RUNNER_TEMP/apk"
 
       - name: Inspect
@@ -49,7 +53,7 @@ jobs:
           set -uo pipefail
           apk=$(ls "$RUNNER_TEMP"/apk/*.apk | head -n 1)
           python3 .github/scripts/apk_report.py "$apk" \
-            --expect-sha256-prefix "$EXPECT_SHA256_PREFIX" \
+            --update-baseline-if-newer \
             --baseline android/apk-baseline.json \
             --json android/apk-report.json > /tmp/apk.out 2> /tmp/apk.err
           code=$?

@@ -28,9 +28,7 @@ permissions:
   contents: write
 
 env:
-  SRC_ASSET: "Spaceflight.Simulator_1.7.00.0_apks_kill.apk"
-  SRC_SHA256_PREFIX: "75bf1d2dce4580bd2166b3095bef50"
-  SLIM_ASSET: "Spaceflight.Simulator_1.7.00.0_arm32-slim.apk"
+  # The asset name is discovered at run time (newest .apk in release r).
   SLIM_TAG: "android-slim"
   KEYSTORE_PASS: "sfs-new-world-slim"
 
@@ -81,16 +79,18 @@ jobs:
           echo "apksigner=$APKSIGNER zipalign=$ZIPALIGN"
           ls -l "$APKSIGNER" "$ZIPALIGN" || rc=1
 
-          echo "== source apk =="
+          echo "== source apk (newest in release r) =="
           mkdir -p "$RUNNER_TEMP/apk"
+          SRC_ASSET=$(gh release view r --repo "$GITHUB_REPOSITORY" --json assets \
+            -q '[.assets[] | select(.name|endswith(".apk"))] | sort_by(.updatedAt) | last | .name')
+          echo "source asset: $SRC_ASSET"
+          SRC_VER=$(echo "$SRC_ASSET" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)
+          SLIM_ASSET="Spaceflight.Simulator_${SRC_VER:-unknown}_arm32-slim.apk"
+          echo "output asset: $SLIM_ASSET"
           gh release download r --repo "$GITHUB_REPOSITORY" \
             --pattern "$SRC_ASSET" --dir "$RUNNER_TEMP/apk" --clobber || rc=1
           src="$RUNNER_TEMP/apk/$SRC_ASSET"
           sha256sum "$src" || rc=1
-          if ! sha256sum "$src" | grep -q "^$SRC_SHA256_PREFIX"; then
-            echo "::error::source APK does not match $SRC_SHA256_PREFIX"
-            rc=1
-          fi
           ls -l "$src"
 
           echo "== strip =="

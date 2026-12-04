@@ -510,6 +510,8 @@ def main(argv):
     ap.add_argument("apk", nargs="?")
     ap.add_argument("--expect-sha256-prefix", default=None)
     ap.add_argument("--baseline", default=None, help="JSON baseline to compare against; created if missing")
+    ap.add_argument("--update-baseline-if-newer", action="store_true",
+                    help="advance the baseline when this APK has a higher versionCode")
     ap.add_argument("--json", default=None, help="also write the raw report here")
     ap.add_argument("--out", default=None, help="write the markdown report here")
     ap.add_argument("--self-test", action="store_true")
@@ -541,7 +543,16 @@ def main(argv):
     if args.out:
         os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
         open(args.out, "w").write(text + "\n")
-    if args.baseline and not baseline:
+    advance = False
+    if args.baseline and baseline and args.update_baseline_if_newer:
+        try:
+            advance = int(report.get("versionCode")) > int(baseline.get("versionCode"))
+        except Exception:
+            advance = False
+        if advance:
+            print("\nnewer build (%s > %s): advancing the baseline"
+                  % (report.get("versionCode"), baseline.get("versionCode")))
+    if args.baseline and (not baseline or advance):
         keep = {k: report.get(k) for k in ("package", "versionCode", "versionName",
                                            "minSdk", "targetSdk", "sha256",
                                            "signer_cert_proxy_sha256", "abis")}
