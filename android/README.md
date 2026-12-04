@@ -135,7 +135,15 @@ set SFS_ADB=F:\some\odd place\platform-tools\adb.exe
 adb-check.cmd
 ```
 
-On Windows, `android\adb-check.cmd` does all of this for you: run it with no
+On Windows, `android\adb-check.cmd` does all of this for you — it is not part of
+platform-tools, so fetch it first (browser or this one-liner, which works on
+Windows 7 PowerShell too):
+
+```bat
+powershell -Command "(New-Object Net.WebClient).DownloadFile('https://raw.githubusercontent.com/BT-Studio-dev/spaceflight-simulator/arena/d586e1b9-spaceflight-simulator/android/adb-check.cmd','adb-check.cmd')"
+```
+
+Then, from the folder that now contains `adb-check.cmd`: run it with no
 arguments for the phone's model, Android SDK and ABI list plus a verdict, or pass an
 APK path (`adb-check.cmd "%USERPROFILE%\Downloads\(...).apk"`) to also run
 `adb install -r` and translate the failure code.
