@@ -921,6 +921,7 @@ namespace NewWorldLan
 
         void BroadcastRoomList()
         {
+            Log.Debug("room list: " + rooms.Count + " room(s) to " + players.Count + " player(s)");
             NetOutgoingMessage msg = NewMessage(Proto.P.RoomList);
             msg.Write(rooms.Count);
             foreach (RoomRec room in rooms.Values)
