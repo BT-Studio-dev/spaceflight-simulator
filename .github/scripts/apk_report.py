@@ -326,7 +326,7 @@ def verdict(report, baseline=None, expect_prefix=None):
                      "\"App not installed\" / \"Insufficient storage\". Free roughly "
                      "%.0f MB + 100 MB for saves, or run `adb install -r game.apk` from a PC, "
                      "which streams the file instead of copying it twice."
-                     % (report["uncompressed_mb"], apk_mb, report["uncompressed_mb"] * 2.0))
+                     % (report["uncompressed_mb"], apk_mb, report["uncompressed_mb"] + apk_mb))
     embedded = [e for e in (report.get("largest_entries") or []) if ".apk (" in e]
     if embedded:
         lines.append("**Embedded APK inside the APK:** %s — this is a signature-killer patch "
