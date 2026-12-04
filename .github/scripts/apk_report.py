@@ -327,6 +327,13 @@ def verdict(report, baseline=None, expect_prefix=None):
                      "%.0f MB + 100 MB for saves, or run `adb install -r game.apk` from a PC, "
                      "which streams the file instead of copying it twice."
                      % (report["uncompressed_mb"], apk_mb, report["uncompressed_mb"] * 2.0))
+    embedded = [e for e in (report.get("largest_entries") or []) if ".apk (" in e]
+    if embedded:
+        lines.append("**Embedded APK inside the APK:** %s — this is a signature-killer patch "
+                     "payload (a second, complete copy of an APK). It is never used to play, it "
+                     "roughly triples the install footprint, and stripping it requires "
+                     "re-signing the whole archive."
+                     % "; ".join(embedded))
     if report.get("features"):
         lines.append("**Declared hardware features:** %s. A phone that lacks one of these is "
                      "refused by the installer or hidden in the Play Store."

@@ -35,8 +35,11 @@ Work through this in order — each step is a real cause, not a guess:
 1. **Android version.** `minSdk 23` means **Android 6.0 Marshmallow or newer**. A
    1 GB phone still on Android 5.0/5.1 is refused outright; no APK edit changes
    that (it would need the app rebuilt against an older SDK).
-2. **Free internal storage.** The APK is 86.8 MB but expands to roughly the
-   footprint in `APK-REPORT.md` (install footprint). The installer needs that much
+2. **Free internal storage.** The APK is 86.8 MB but expands to **352 MB**, because
+   86.5 MB of it is `assets/SignatureKiller/origin.apk` — a complete second copy of
+   an APK carried by the signature-killer patch that was applied to this build.
+   Android writes the unpacked contents to internal storage while installing, so
+   you need **roughly 440-500 MB free** (352 MB unpacked + the 87 MB file itself). The installer needs that much
    *free* space while it unpacks, and the file manager usually copies the APK into
    internal storage first — so budget about **2× that number**. On a 1 GB-storage
    phone, move photos/music to the SD card, or install from a PC with
@@ -49,7 +52,16 @@ Work through this in order — each step is a real cause, not a guess:
    This APK bypasses the Store entirely — install it with a file manager
    ("Install unknown apps" permission for that app) or `adb`. Do not expect the
    Store to offer an update for it.
-5. **It installs but gets killed while playing.** On 1 GB of RAM Android will
+5. **Why it is so big.** `assets/SignatureKiller/origin.apk` (86.5 MB) exists only
+   so the patched build can answer signature/licence checks with the original
+   archive. It is dead weight for gameplay: the real game payload is
+   `lib/armeabi-v7a/libil2cpp.so` (46 MB), `libunity.so` (15 MB),
+   `global-metadata.dat` (8 MB) and the four dex files. Removing the embedded copy
+   would cut the download to about a third and the footprint to about 265 MB, but
+   it invalidates the signature, so the whole APK would have to be re-signed — and
+   that breaks the patch unless it is rebuilt properly. Say the word if you want
+   that attempted as a separate, clearly-labelled "slim" build.
+6. **It installs but gets killed while playing.** On 1 GB of RAM Android will
    reclaim the app under memory pressure; that is RAM, not the APK. Close
    background apps, keep part counts and quality low, and expect long saves to be
    slow — the game itself wants comfortably more than 1 GB.
