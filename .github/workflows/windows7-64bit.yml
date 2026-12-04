@@ -186,9 +186,13 @@ jobs:
         run: |
           $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           if (-not (Test-Path $csc)) { throw 'csc.exe not found.' }
-          & $csc /nologo /target:exe /out:multiplayer/neworld-lan/NewWorldLanServer.exe `
+          $output = & $csc /nologo /target:exe /out:multiplayer/neworld-lan/NewWorldLanServer.exe `
             /r:multiplayer/neworld-lan/Lidgren.Network.dll `
-            multiplayer/neworld-lan/NewWorldLanServer.cs
+            multiplayer/neworld-lan/NewWorldLanServer.cs 2>&1 | Out-String
+          Write-Host $output
+          foreach ($line in ($output -split "`n")) {
+            if ($line -match ': (error|warning) CS') { Write-Host "::error::$($line.Trim())" }
+          }
           if ($LASTEXITCODE -ne 0) { throw 'NewWorldLanServer compilation failed.' }
           Get-Item multiplayer/neworld-lan/NewWorldLanServer.exe | Format-List Name,Length
 
