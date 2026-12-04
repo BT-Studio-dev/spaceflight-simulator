@@ -18,7 +18,9 @@ echo.
 
 rem --- find adb: PATH first, then the usual extraction folders -----------------
 set "ADB="
-for /f "delims=" %%p in ('where adb 2^>nul') do if not defined ADB set "ADB=%%p"
+rem Point this at adb.exe anywhere:  set SFS_ADB=F:\path\to\platform-tools\adb.exe
+if defined SFS_ADB if exist "%SFS_ADB%" set "ADB=%SFS_ADB%"
+if not defined ADB for /f "delims=" %%p in ('where adb 2^>nul') do if not defined ADB set "ADB=%%p"
 if not defined ADB for %%d in (
   "%~dp0platform-tools\adb.exe"
   "%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"

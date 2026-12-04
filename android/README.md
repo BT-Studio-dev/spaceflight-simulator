@@ -128,7 +128,12 @@ Then either `cd platform-tools` before running `adb`, or add it to PATH once
 (`setx PATH "%PATH%;%USERPROFILE%\Downloads\platform-tools"`, then open a new
 prompt). `adb-check.cmd` looks in `%USERPROFILE%\Downloads\platform-tools`,
 `%USERPROFILE%\platform-tools`, `C:\platform-tools`, the Android SDK folder and
-next to itself, so extracting anywhere sensible is enough.
+next to itself. If it lives somewhere else entirely, point it there explicitly:
+
+```bat
+set SFS_ADB=F:\some\odd place\platform-tools\adb.exe
+adb-check.cmd
+```
 
 On Windows, `android\adb-check.cmd` does all of this for you: run it with no
 arguments for the phone's model, Android SDK and ABI list plus a verdict, or pass an
