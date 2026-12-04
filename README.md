@@ -68,6 +68,15 @@ An **experimental** third-party multiplayer setup for up to four connected playe
 
 ---
 
+## SFS NEW WORLD LAN server (experimental)
+
+The bundled `Mods/SFS NEW WORLD` client (Allsh0's mod, beta 1) is client-only and
+finds no servers on its own. [`multiplayer/neworld-lan/`](multiplayer/neworld-lan/README.md)
+contains an independent LAN server that speaks its protocol - UDP 9807 discovery,
+the join handshake, rooms, chat and rocket relay - plus `Play-LAN.cmd` to start
+the server and the game together. It is experimental and untested in a real
+session; back up worlds first.
+
 ## Repository Layout
 
 - `SFS_Win7_FPS_Booster.exe` — Compiled native Rust Win 7 / 10 / 11 (x64) old-to-new GPU 144-FPS booster & launcher

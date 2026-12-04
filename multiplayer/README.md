@@ -35,3 +35,18 @@ This setup uses the independent, work-in-progress [SFS Multiplayer Mod v0.5.0](h
 ## Attribution
 
 The multiplayer components are downloaded from [SFSPlayer-sys/Spaceflight-Simulator-MultiplayerMod](https://github.com/SFSPlayer-sys/Spaceflight-Simulator-MultiplayerMod), licensed GPL-3.0; source and license are available there. UITools is independently published by [cucumber-sp](https://github.com/cucumber-sp/UITools). Neither is bundled in this repository. The scripts are optional and do not modify the base game binaries.
+
+## SFS NEW WORLD LAN server (different mod)
+
+`Mods/SFS NEW WORLD/SFS NEW WORLD.dll` is **Allsh0's SFS NEW WORLD**, an unrelated
+multiplayer mod. Its beta is client-only: servers are hosted privately by its
+author, so the client cannot find anything on a LAN by itself. The experimental
+server in [`neworld-lan/`](neworld-lan/README.md) implements that client's
+protocol (discovery, join, rooms, chat, rocket relay) so a LAN group can play
+together.
+
+Run `multiplayer/neworld-lan/Play-LAN.cmd` on the host and use **Multiplayer →
+SERVERS → Refresh (LAN)** on every machine. It needs .NET Framework 4.x (already
+present on Windows 10/11) and does not use the SFSPlayer mod below — disable
+`Multiplayer.dll` while testing it. It is unverified and has no moderation,
+time-warp voting or world saving yet.

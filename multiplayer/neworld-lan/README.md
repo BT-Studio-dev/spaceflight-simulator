@@ -1,0 +1,126 @@
+# SFS NEW WORLD — LAN server (experimental)
+
+A small standalone LAN server for the **SFS NEW WORLD** beta client (`1.0.0-beta.1`,
+protocol 6). It lets a group on the same LAN (or the same Radmin VPN / Hamachi
+network) share rooms and a world, because the beta is distributed **client only**
+and its dedicated server is not public.
+
+This is an independent reimplementation of the wire protocol for
+interoperability. It is **not** made, endorsed or supported by the SFS NEW WORLD
+author, and it ships no part of the mod.
+
+> Status: **work in progress, untested in a real session.** The packet layouts,
+> port numbers, discovery strings and version numbers below were read out of the
+> shipped client assembly, so the handshake and room flow should be right, but
+> in-game synchronisation still needs testing on a real Windows machine.
+
+---
+
+## What is implemented
+
+| Area | Status |
+| :--- | :--- |
+| LAN discovery (`Refresh (LAN)`, UDP 9807, `MPSFS_DISCOVER_V1`) | implemented |
+| Connect / password / version check / `JoinResponse` hail | implemented |
+| Server list entry + rooms (list, create, join, leave, owner, invite codes) | implemented |
+| Player list, join/leave notifications, colours | implemented |
+| Chat relay (server sets the sender id) | implemented |
+| World clock (`UpdateWorldTime`), server stats panel | implemented |
+| Rockets: global id assignment, create/destroy echo, state relay, resync, authority | implemented (opaque relay) |
+| Admin / moderation packets | ignored |
+| Time warp voting | denied (server answers "not active") |
+| World save to disk | not yet — the world lives as long as the server runs |
+| Planets pack sync, cheats, per-player rockets | not implemented |
+
+## Requirements
+
+* Windows 7 SP1 / 10 / 11 (x64) with **.NET Framework 4.x** — already present on
+  Windows 10 and 11. The build uses the `csc.exe` that ships with the framework,
+  so no .NET SDK is needed.
+* Spaceflight Simulator `1.6.x` with the **SFS NEW WORLD** beta client in `Mods\`.
+* The SFSPlayer-based `Multiplayer.dll` (the other multiplayer mod in this
+  repository) must be **disabled**: both mods patch the same game code and use
+  different protocols.
+
+## Quick start (host)
+
+1. Put the whole game folder on a writable path and close the game.
+2. Double-click **`Play-LAN.cmd`** — it opens the server window and then the game.
+   *(Or run `Start-LAN-Server.cmd` alone if you only want the server.)*
+3. The first run compiles `NewWorldLanServer.exe` next to the script.
+4. In the game: **Multiplayer → SERVERS → Refresh (LAN)**. The server appears
+   with the name from `server.cfg`. Select it, press **JOIN SERVER**, enter the
+   password, then pick or create a room in **ROOMS**.
+5. Tell friends the address printed in the server window, e.g. `192.168.1.20:9806`.
+   They use the same steps; if the LAN scan finds nothing they press
+   **Add server** and enter that address.
+
+## Firewall
+
+Allow, on the **private** network only:
+
+```
+UDP 9806   game traffic
+UDP 9807   LAN discovery broadcast
+```
+
+If discovery is blocked the server simply will not appear in the list — add it
+by IP instead. Do not forward these ports on a router.
+
+## Configuration
+
+Edit **`server.cfg`** (or pass the same keys on the command line, e.g.
+`NewWorldLanServer.exe --password secret --maxplayers 6`):
+
+| Key | Default | Meaning |
+| :--- | :--- | :--- |
+| `name` | `SFS NEW WORLD LAN` | name in the server browser |
+| `password` | *(empty)* | join password, empty = none |
+| `motd` | welcome text | server details message |
+| `port` | `9806` | UDP game port |
+| `discoveryport` | `9807` | UDP discovery port |
+| `maxplayers` | `8` | connection limit |
+| `maxrooms` | `16` | room limit |
+| `roomsize` | `8` | default room size |
+| `roomname` | `LAN World` | room created at startup |
+| `difficulty` | `1` | byte handed to the clients |
+| `starttime` | `1000000` | world clock handed to clients |
+| `updaterate` | `20` | rocket update period (ms) advertised |
+| `chatcooldown` | `3` | chat cooldown advertised |
+| `verbose` | `false` | Lidgren protocol logging |
+
+`NewWorldLanServer.exe --help` lists the same options.
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+| :--- | :--- |
+| Server not listed | UDP 9807 blocked, or friends are on a different network/VPN. Add the server by IP. |
+| "Server did not respond" when joining | UDP 9806 blocked, or the server crashed — check its window. |
+| "Incompatible server version" | The client is not `1.0.0-beta.1` / protocol 6. |
+| "Wrong password" | `password=` in `server.cfg`. |
+| Client connects, then the world never loads | The room join or rocket echo failed: enable `verbose=true` and check the log. |
+| Game shows two multiplayer menus / odd patches | SFSPlayer `Multiplayer.dll` is still enabled. |
+
+Log lines worth reporting: everything the server window prints, plus
+`%USERPROFILE%\AppData\LocalLow\Jundroo\Spaceflight Simulator\Player.log`.
+
+## Files
+
+```
+NewWorldLanServer.cs   server source (single file, no dependencies beyond Lidgren)
+Lidgren.Network.dll    MIT-licensed UDP library (2012.1.7.0), same version the mod uses
+Start-LAN-Server.cmd   build + run the server
+Play-LAN.cmd           start the server, then the game
+server.cfg             settings
+PROTOCOL.md            what was reverse engineered, for future work
+```
+
+## Attribution and legal notes
+
+* SFS NEW WORLD is closed source and copyright its author. This folder contains
+  none of its code; only the message formats needed to interoperate were read
+  from the public client binary.
+* `Lidgren.Network.dll` is MIT licensed — <https://github.com/lidgren/lidgren-network-gen3>.
+* Spaceflight Simulator is copyright Jundroo. Back up your worlds before
+  experimenting; the server does not write saves yet.

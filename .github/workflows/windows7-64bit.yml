@@ -169,7 +169,32 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum /tmp/SFS-1.6.00.16-Experimental-Play-Update.zip
-          gh release upload r /tmp/SFS-1.6.00.16-Experimental-Play-Update.zip
+          gh release upload r --clobber /tmp/SFS-1.6.00.16-Experimental-Play-Update.zip
+
+  neworld-lan-server:
+    name: Build and smoke test SFS NEW WORLD LAN server
+    # Independent of the game release: compiles the experimental LAN server and
+    # checks that it binds UDP and answers the client's discovery broadcast.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-2022
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile NewWorldLanServer.exe (.NET Framework csc)
+        shell: pwsh
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          if (-not (Test-Path $csc)) { throw 'csc.exe not found.' }
+          & $csc /nologo /target:exe /out:multiplayer/neworld-lan/NewWorldLanServer.exe `
+            /r:multiplayer/neworld-lan/Lidgren.Network.dll `
+            multiplayer/neworld-lan/NewWorldLanServer.cs
+          if ($LASTEXITCODE -ne 0) { throw 'NewWorldLanServer compilation failed.' }
+          Get-Item multiplayer/neworld-lan/NewWorldLanServer.exe | Format-List Name,Length
+
+      - name: Start server and probe LAN discovery
+        shell: pwsh
+        run: ./.github/scripts/test-neworld-lan-server.ps1
 
   combined-multiplayer:
     name: Build combined experimental multiplayer DLL
@@ -244,7 +269,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release upload r SFS-1.6-Combined-Multiplayer-DLL-Update.zip
+          gh release upload r --clobber SFS-1.6-Combined-Multiplayer-DLL-Update.zip
           if ($LASTEXITCODE -ne 0) { throw 'Release upload failed' }
       - name: Store a direct-download copy in the same branch
         shell: bash
@@ -337,7 +362,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release upload r SFS-1.6-Experimental-LAN-Host-Update.zip
+          gh release upload r --clobber SFS-1.6-Experimental-LAN-Host-Update.zip
           if ($LASTEXITCODE -ne 0) { throw 'Release upload failed' }
       - name: Store a direct-download copy in the same branch
         shell: bash
