@@ -109,6 +109,11 @@ run. The options are:
    same way (it accepts any base that has a 64-bit library, and an `x86`-only base
    would need the script's ABI rule relaxed).
 
+On Windows, `android\adb-check.cmd` does all of this for you: run it with no
+arguments for the phone's model, Android SDK and ABI list plus a verdict, or pass an
+APK path (`adb-check.cmd "%USERPROFILE%\Downloads\(...).apk"`) to also run
+`adb install -r` and translate the failure code.
+
 Reading the real error instead of the toast: `adb install -r file.apk` prints
 `INSTALL_FAILED_NO_MATCHING_ABIS` (ABI), `INSTALL_FAILED_INSUFFICIENT_STORAGE`
 (space), `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (different signing key),
