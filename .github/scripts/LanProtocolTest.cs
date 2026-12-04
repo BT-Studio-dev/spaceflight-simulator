@@ -249,31 +249,30 @@ namespace NewWorldLanTest
 
         static void WaitUntilConnected(NetClient client, int timeoutMs)
         {
+            // Lidgren does not always surface StatusChanged to a polling reader, so
+            // watch ConnectionStatus directly and just drain messages meanwhile.
             var sw = Stopwatch.StartNew();
             while (sw.ElapsedMilliseconds < timeoutMs)
             {
                 NetIncomingMessage im;
                 while ((im = client.ReadMessage()) != null)
                 {
-                    Console.WriteLine("  msg " + im.MessageType + " len=" + im.LengthBytes);
-                    if (im.MessageType == NetIncomingMessageType.Data) continue;
-                    if (im.MessageType != NetIncomingMessageType.StatusChanged)
+                    if (im.MessageType == NetIncomingMessageType.StatusChanged)
                     {
-                        string detail = "";
-                        try { detail = im.ReadString(); } catch { }
-                        Console.WriteLine("  lidgren " + im.MessageType + ": " + detail);
-                        continue;
+                        var st = (NetConnectionStatus)im.ReadByte();
+                        string why = im.LengthBytes > 1 ? TryReadString(im) : "";
+                        if (st == NetConnectionStatus.Disconnected)
+                            throw new Exception("server refused the connection: " + why);
                     }
-                    var status = (NetConnectionStatus)im.ReadByte();
-                    string reason = im.LengthBytes > 1 ? TryReadString(im) : "";
-                    if (status == NetConnectionStatus.Connected) return;
-                    if (status == NetConnectionStatus.Disconnected)
-                        throw new Exception("server refused the connection: " + reason);
                 }
+
+                NetConnectionStatus status = client.ConnectionStatus;
+                if (status == NetConnectionStatus.Connected) return;
+                if (status == NetConnectionStatus.Disconnected)
+                    throw new Exception("connection dropped before approval");
                 client.WaitMessage(25);
             }
-            throw new Exception("timed out waiting for Connected (status " + client.ConnectionStatus +
-                ", received " + client.Statistics.ReceivedMessages + ", sent " + client.Statistics.SentMessages + ")");
+            throw new Exception("timed out waiting for Connected (status " + client.ConnectionStatus + ")");
         }
 
         static string TryReadString(NetIncomingMessage im)
