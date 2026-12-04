@@ -740,6 +740,7 @@ namespace NewWorldLan
             joined.Write((byte)cfg.Difficulty);
             joined.Write(room.Code);
             joined.Write(room.IsPrivate);
+            Log.Debug("sending RoomJoined to '" + player.Name + "' for room #" + room.Id + " (" + joined.LengthBytes + " bytes).");
             SendTo(player.Connection, joined, NetDeliveryMethod.ReliableOrdered);
 
             NetOutgoingMessage owner = NewMessage(Proto.P.RoomOwner);
