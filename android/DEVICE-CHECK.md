@@ -24,8 +24,8 @@ adb shell getprop ro.build.version.sdk       # must be 23 or higher (Android 6.0
 | :--- | :--- |
 | `arm64-v8a,armeabi-v7a,armeabi` | ✅ installs and runs (32-bit mode) |
 | `armeabi-v7a,armeabi` | ✅ installs and runs (32-bit phone) |
-| `arm64-v8a` only | ❌ impossible — no 32-bit support on this device |
-| `x86`, `x86_64` only (emulator / x86 tablet) | ❌ impossible — the APK has no x86 libraries |
+| `arm64-v8a` only | ❌ for the published file — but see **the 64-bit route** below |
+| `x86`, `x86_64` only (emulator / x86 tablet) | ❌ for the published file — same route, with an x86_64 base |
 
 A `1 GB RAM` phone almost always *is* in the ✅ rows: it is old enough to still
 carry 32-bit support. On those, the install blocker is usually storage, not the
@@ -33,6 +33,34 @@ ABI — see `README.md` in this folder (352 MB footprint for the original, 265.7
 for the [slim build](https://github.com/BT-Studio-dev/spaceflight-simulator/releases/tag/android-slim)).
 
 ## 2. If the answer is "arm64-v8a only" — what would actually fix it?
+
+### The 64-bit route (ready, needs one upload)
+
+The patch is *not* native code — it is dex files plus an assets payload. Native code
+is what needs 64 bits. So the build can be assembled instead of recompiled:
+
+```
+official 64-bit APK of the same version   (upload it to release tag "android-base")
+  + dex + assets payload from release "r" (.github/workflows/android-arm64.yml)
+  -> zipalign, apksigner, verify, publish to pre-release "android-arm64"
+```
+
+The assembler (`.github/scripts/make_hybrid_apk.py`) refuses to run when the two
+archives are not the same `versionName`, when the base has no 64-bit library, or
+when it would keep a duplicate dex — a mismatched hybrid crashes at launch, so it
+fails loudly instead. One condition cannot be checked by a script: whether the
+patched dex agrees with the official native code of that version. Only launching
+the result answers that.
+
+This repository cannot fetch Store builds, so the base has to come from you: create
+a release with tag `android-base` and attach the official `.apk` of the same
+version, then run **Build 64-bit Android APK** from the Actions tab (it also runs
+by itself when that release is published). Until then the job logs "NO BASE" and
+publishes nothing.
+
+### What is not possible
+
+
 
 Not repacking. `lib/armeabi-v7a/libil2cpp.so` and `libunity.so` are **compiled
 machine code** produced by Unity's IL2CPP backend for one ABI. Supporting

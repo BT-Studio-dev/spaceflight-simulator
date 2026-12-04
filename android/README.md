@@ -36,6 +36,16 @@ What you get and what you give up:
   may refuse to start — that is precisely why the original stays published and why
   this one is labelled pre-release/experimental.
 
+## 64-bit phones (arm64-v8a only)
+
+Nothing here can be produced from the 32-bit archives alone — but the patch is dex
+plus assets, and native code is what needs 64 bits, so `android-arm64.yml` can
+*assemble* a 64-bit build: official arm64 base (release tag **`android-base`**,
+uploaded by hand) + the patched dex/payload (release `r`), version-gated, aligned,
+re-signed and published to pre-release **`android-arm64`**. Details and caveats in
+[`DEVICE-CHECK.md`](DEVICE-CHECK.md); the assembler and its refusals are in
+`.github/scripts/make_hybrid_apk.py`.
+
 ## Reading it yourself
 
 The reader is standard library only, so it runs anywhere Python 3.8+ exists —
