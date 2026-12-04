@@ -42,6 +42,19 @@ author, and it ships no part of the mod.
   repository) must be **disabled**: both mods patch the same game code and use
   different protocols.
 
+## Prebuilt download
+
+CI compiles, smoke-tests and publishes this folder on every push:
+
+* release asset **`SFS-NEW-WORLD-Experimental-LAN-Server.zip`** — the compiled
+  `NewWorldLanServer.exe`, `Lidgren.Network.dll`, both `.cmd` files, `server.cfg`
+  and the docs, ready to drop next to `Spaceflight Simulator.exe`;
+* the same folder ships inside the **Experimental Play Update** package.
+
+If you unzip the release asset you can skip the compile step entirely; validation
+of the archive happens in the build (`Start-LAN-Server.cmd` still rebuilds when
+the source is newer, which is harmless).
+
 ## Quick start (host)
 
 1. Put the whole game folder on a writable path and close the game.

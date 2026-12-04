@@ -74,7 +74,8 @@ The bundled `Mods/SFS NEW WORLD` client (Allsh0's mod, beta 1) is client-only an
 finds no servers on its own. [`multiplayer/neworld-lan/`](multiplayer/neworld-lan/README.md)
 contains an independent LAN server that speaks its protocol - UDP 9807 discovery,
 the join handshake, rooms, chat and rocket relay - plus `Play-LAN.cmd` to start
-the server and the game together. It is experimental and untested in a real
+the server and the game together. CI compiles it, runs a headless protocol test
+and publishes `SFS-NEW-WORLD-Experimental-LAN-Server.zip` on every push. It is experimental and untested in a real
 session; back up worlds first.
 
 ## Repository Layout
