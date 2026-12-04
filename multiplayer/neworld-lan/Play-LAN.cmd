@@ -1,22 +1,39 @@
 @echo off
-setlocal
+setlocal enabledelayedexpansion
 title SFS NEW WORLD - LAN host
 cd /d "%~dp0"
-echo Starting the LAN server in its own window, then the game...
-echo Friends connect with the Multiplayer button and the address shown in
-echo the server window (or use Refresh (LAN) in the server browser).
-echo.
-start "SFS NEW WORLD - LAN Server" cmd /c ""%~dp0Start-LAN-Server.cmd""
-timeout /t 3 >nul
 
+rem ---- find the game: this folder first, then up to four parents ----
 set "GAME="
-if exist "..\..\SFS_Win7_FPS_Booster.exe" set "GAME=..\..\SFS_Win7_FPS_Booster.exe"
-if not defined GAME if exist "..\..\Spaceflight Simulator.exe" set "GAME=..\..\Spaceflight Simulator.exe"
+set "DIR=%~dp0"
+for /l %%i in (1,1,4) do (
+  if not defined GAME (
+    if exist "!DIR!SFS_Win7_FPS_Booster.exe" set "GAME=!DIR!SFS_Win7_FPS_Booster.exe"
+    if not defined GAME if exist "!DIR!Spaceflight Simulator.exe" set "GAME=!DIR!Spaceflight Simulator.exe"
+    for %%p in ("!DIR!..") do set "DIR=%%~fp\"
+  )
+)
+
 if not defined GAME (
-  echo Could not find the game next to the multiplayer folder.
-  echo Run Spaceflight Simulator.exe yourself, then open Multiplayer.
+  echo.
+  echo Could not find Spaceflight Simulator in this folder or four folders above it.
+  echo Keep this folder inside the game folder - for example
+  echo     ...\Spaceflight Simulator\multiplayer\neworld-lan\
+  echo - or start the game yourself and then run Start-LAN-Server.cmd.
+  echo.
   pause
   exit /b 1
 )
+
+echo Game   : "%GAME%"
+echo Server : "%~dp0"
+echo.
+echo Starting the LAN server in its own window, then the game.
+echo Friends use Multiplayer in the menu and Refresh (LAN), or the address
+echo printed in the server window.
+echo.
+
+start "SFS NEW WORLD - LAN Server" cmd /c ""%~dp0Start-LAN-Server.cmd""
+timeout /t 3 >nul
 start "" "%GAME%"
 exit /b 0

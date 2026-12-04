@@ -58,8 +58,12 @@ the source is newer, which is harmless).
 ## Quick start (host)
 
 1. Put the whole game folder on a writable path and close the game.
+   This folder can sit anywhere inside it — `multiplayer\neworld-lan\` is the
+   conventional place, but the launcher also finds the game from the game root
+   by searching up to four folders upwards.
 2. Double-click **`Play-LAN.cmd`** — it opens the server window and then the game.
-   *(Or run `Start-LAN-Server.cmd` alone if you only want the server.)*
+   *(Or run `Start-LAN-Server.cmd` alone if you only want the server; it does not
+   need to know where the game is.)*
 3. The first run compiles `NewWorldLanServer.exe` next to the script.
 4. In the game: **Multiplayer → SERVERS → Refresh (LAN)**. The server appears
    with the name from `server.cfg`. Select it, press **JOIN SERVER**, enter the
