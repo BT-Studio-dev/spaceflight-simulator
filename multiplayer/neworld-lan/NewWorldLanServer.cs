@@ -389,7 +389,13 @@ namespace NewWorldLan
                 while (running && (im = peer.ReadMessage()) != null)
                 {
                     any = true;
-                    try { Handle(im); }
+                    try
+                    {
+                        // Lidgren's message pool and per-connection send channels are
+                        // not safe under concurrent producers; the tick thread sends
+                        // too, so serialise create+write+send instead of interleaving.
+                        lock (gate) { Handle(im); }
+                    }
                     catch (Exception e) { Log.Error("message handling failed: " + e); }
                     finally { peer.Recycle(im); }
                 }
@@ -1270,26 +1276,35 @@ namespace NewWorldLan
 
         NetOutgoingMessage NewMessage(Proto.P type)
         {
-            NetOutgoingMessage msg = peer.CreateMessage();
-            msg.Write((byte)type);
-            return msg;
+            lock (gate)
+            {
+                NetOutgoingMessage msg = peer.CreateMessage();
+                msg.Write((byte)type);
+                return msg;
+            }
         }
 
         NetOutgoingMessage PacketFromBytes(Proto.P type, byte[] payload)
         {
-            NetOutgoingMessage msg = peer.CreateMessage();
-            msg.Write((byte)type);
-            msg.Write(payload, 0, payload.Length);
-            return msg;
+            lock (gate)
+            {
+                NetOutgoingMessage msg = peer.CreateMessage();
+                msg.Write((byte)type);
+                msg.Write(payload, 0, payload.Length);
+                return msg;
+            }
         }
 
         void SendRaw(NetConnection connection, byte type, byte[] payload, NetDeliveryMethod method)
         {
             if (payload == null) return;
-            NetOutgoingMessage msg = peer.CreateMessage();
-            msg.Write(type);
-            msg.Write(payload, 0, payload.Length);
-            SendTo(connection, msg, method);
+            lock (gate)
+            {
+                NetOutgoingMessage msg = peer.CreateMessage();
+                msg.Write(type);
+                msg.Write(payload, 0, payload.Length);
+                SendTo(connection, msg, method);
+            }
         }
 
         // A connection is usable as soon as we approved it: Lidgren keeps it in
@@ -1305,7 +1320,7 @@ namespace NewWorldLan
         void SendTo(NetConnection connection, NetOutgoingMessage msg, NetDeliveryMethod method)
         {
             if (!Sendable(connection)) return;
-            peer.SendMessage(msg, connection, method);
+            lock (gate) { peer.SendMessage(msg, connection, method); }
         }
 
         void BroadcastAll(NetOutgoingMessage msg, NetDeliveryMethod method)
@@ -1327,12 +1342,15 @@ namespace NewWorldLan
 
         void BroadcastRoom(int roomId, NetOutgoingMessage msg, NetDeliveryMethod method, int exceptPlayerId)
         {
+            lock (gate)
+            {
             foreach (PlayerRec p in players.Values)
             {
                 if (p.RoomId != roomId) continue;
                 if (p.Id == exceptPlayerId) continue;
                 if (!Sendable(p.Connection)) continue;
                 peer.SendMessage(msg, p.Connection, method);
+            }
             }
         }
 
