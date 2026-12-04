@@ -266,10 +266,13 @@ namespace NewWorldLanTest
                     }
                 }
 
-                NetConnectionStatus status = client.ConnectionStatus;
-                if (status == NetConnectionStatus.Connected) return;
-                if (status == NetConnectionStatus.Disconnected)
-                    throw new Exception("connection dropped before approval");
+                NetConnection conn = client.ServerConnection;
+                if (conn != null)
+                {
+                    if (conn.Status == NetConnectionStatus.Connected) return;
+                    if (conn.Status == NetConnectionStatus.Disconnected)
+                        throw new Exception("connection dropped before approval");
+                }
                 client.WaitMessage(25);
             }
             throw new Exception("timed out waiting for Connected (status " + client.ConnectionStatus + ")");
