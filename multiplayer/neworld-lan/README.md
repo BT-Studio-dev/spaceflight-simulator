@@ -5,6 +5,11 @@ protocol 6). It lets a group on the same LAN (or the same Radmin VPN / Hamachi
 network) share rooms and a world, because the beta is distributed **client only**
 and its dedicated server is not public.
 
+Room owner moderation is experimental and untested with real clients. It is
+not a secure identity or account system. The owner can mute, unmute or kick
+players in their room; kicked players can reconnect, and mutes end on leaving
+the room. Bans and server-wide administrator login are not implemented.
+
 This is an independent reimplementation of the wire protocol for
 interoperability. It is **not** made, endorsed or supported by the SFS NEW WORLD
 author, and it ships no part of the mod.
@@ -27,7 +32,7 @@ author, and it ships no part of the mod.
 | Chat relay (server sets the sender id) | implemented |
 | World clock (`UpdateWorldTime`), server stats panel | implemented |
 | Rockets: global id assignment, create/destroy echo, state relay, resync, authority | implemented (opaque relay) |
-| Admin / moderation packets | ignored |
+| Room owner moderation | experimental mute, unmute and kick; no server admin or ban |
 | Time warp voting | denied (server answers "not active") |
 | World save to disk | not yet — the world lives as long as the server runs |
 | Planets pack sync, cheats, per-player rockets | not implemented |

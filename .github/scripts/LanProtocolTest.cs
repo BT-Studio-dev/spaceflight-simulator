@@ -168,6 +168,11 @@ namespace NewWorldLanTest
 
         static NetClient Connect(int port, out int playerId)
         {
+            return Connect(port, "CI Tester", out playerId);
+        }
+
+        static NetClient Connect(int port, string username, out int playerId)
+        {
             var cfg = new NetPeerConfiguration(AppIdentifier);
             cfg.EnableMessageType(NetIncomingMessageType.UnconnectedData);
             cfg.EnableMessageType(NetIncomingMessageType.DebugMessage);
@@ -182,7 +187,7 @@ namespace NewWorldLanTest
             hail.Write(ProtocolVersion);
             hail.Write(ModVersion);
             hail.Write("1.6.00.16");
-            hail.Write("CI Tester");
+            hail.Write(username);
             hail.Write("");
             hail.Write(1f); hail.Write(0.5f); hail.Write(0.25f);
 
@@ -221,7 +226,8 @@ namespace NewWorldLanTest
             msg.Write(type);
             foreach (object f in fields)
             {
-                if (f is int) msg.Write((int)f);
+                if (f is byte) msg.Write((byte)f);
+                else if (f is int) msg.Write((int)f);
                 else if (f is string) msg.Write((string)f);
                 else if (f is bool) msg.Write((bool)f);
                 else if (f is float) msg.Write((float)f);
@@ -281,6 +287,69 @@ namespace NewWorldLanTest
         static string TryReadString(NetIncomingMessage im)
         {
             try { return im.ReadString(); } catch { return ""; }
+        }
+
+        static void CheckModeration(NetClient owner, int ownerId, int roomId, int port)
+        {
+            Console.WriteLine("room owner moderation");
+            int guestId;
+            NetClient guest = Connect(port, "CI Guest", out guestId);
+            try
+            {
+                Send(guest, 27, roomId, ""); // JoinRoom
+                Check(Receive(guest, PacketRoomJoined, 3000) != null, "guest joined room");
+                Send(owner, 35); // AdminRequestPlayers
+                NetIncomingMessage adminList = Receive(owner, 36, 3000);
+                Check(adminList != null, "owner receives moderation player list");
+                if (adminList != null)
+                {
+                    int count = adminList.ReadInt32();
+                    Check(count == 2, "moderation list includes both room members");
+                    for (int i = 0; i < count; i++)
+                    {
+                        int id = adminList.ReadInt32();
+                        string name = adminList.ReadString();
+                        int listedRoom = adminList.ReadInt32();
+                        string listedName = adminList.ReadString();
+                        bool isAdmin = adminList.ReadBoolean();
+                        bool muted = adminList.ReadBoolean();
+                        int ping = adminList.ReadInt32();
+                        Check(listedRoom == roomId && !isAdmin && !muted, "moderation list scoped to room: " + name);
+                    }
+                }
+                // A regular guest cannot kick the owner or request a privileged list.
+                Send(guest, 37, (byte)0, ownerId, "");
+                NetIncomingMessage denied = Receive(guest, 38, 3000);
+                Check(denied != null && !denied.ReadBoolean(), "non-owner action rejected");
+                Send(guest, 35);
+                Check(Receive(guest, 36, 400) == null, "non-owner cannot obtain moderation list");
+
+                Send(owner, 37, (byte)2, guestId, "");
+                NetIncomingMessage mutedResult = Receive(owner, 38, 3000);
+                Check(mutedResult != null && mutedResult.ReadBoolean(), "owner mutes guest");
+                Send(guest, PacketSendChatMessage, guestId, "muted text");
+                Check(Receive(owner, PacketSendChatMessage, 600) == null, "muted chat is blocked");
+                Send(owner, 37, (byte)3, guestId, "");
+                NetIncomingMessage unmutedResult = Receive(owner, 38, 3000);
+                Check(unmutedResult != null && unmutedResult.ReadBoolean(), "owner unmutes guest");
+                Send(guest, PacketSendChatMessage, guestId, "unmuted text");
+                NetIncomingMessage echo = Receive(owner, PacketSendChatMessage, 3000);
+                Check(echo != null && echo.ReadInt32() == guestId && echo.ReadString() == "unmuted text", "unmuted chat delivered");
+                Send(owner, 37, (byte)1, guestId, "");
+                NetIncomingMessage ban = Receive(owner, 38, 3000);
+                Check(ban != null && !ban.ReadBoolean(), "unsupported ban rejected");
+                Send(owner, 37, (byte)0, guestId, "");
+                NetIncomingMessage kick = Receive(owner, 38, 3000);
+                Check(kick != null && kick.ReadBoolean(), "owner kicks guest");
+                var sw = Stopwatch.StartNew();
+                while (guest.ConnectionStatus != NetConnectionStatus.Disconnected && sw.ElapsedMilliseconds < 4000)
+                {
+                    while (guest.ReadMessage() != null) { }
+                    Thread.Sleep(25);
+                }
+                Check(guest.ConnectionStatus == NetConnectionStatus.Disconnected, "kicked guest disconnected");
+            }
+            finally { guest.Shutdown("done"); }
         }
 
         static void CheckGameplay(int port)
@@ -352,6 +421,8 @@ namespace NewWorldLanTest
                         Check(!isAdmin && !muted, "not admin, not muted");
                     }
                 }
+
+                CheckModeration(client, playerId, roomId, port);
 
                 // --- chat ----------------------------------------------------------
                 var chat = client.CreateMessage();

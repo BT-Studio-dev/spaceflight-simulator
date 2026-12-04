@@ -189,6 +189,6 @@ packets carry global ids.
 
 ## Things not covered
 
-Admin/moderation packets (`Admin*`, `Kicked`), time-warp voting, the planets
-pack handshake, world persistence, and `RocketState` semantics are not
-implemented in `NewWorldLanServer.cs`.
+Room-owner player lists and mute, unmute, and disconnect actions are experimental.
+Ban, server-wide admin login, time-warp voting, the planets pack handshake,
+world persistence, and `RocketState` semantics are not implemented.
