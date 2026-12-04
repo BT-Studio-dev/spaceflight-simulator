@@ -74,7 +74,9 @@ catch {
             ForEach-Object { Write-Host ('::error::' + $_) }
     }
     if (Test-Path -LiteralPath $out) {
-        Get-Content -LiteralPath $out | Select-Object -Last 12 | ForEach-Object { Write-Host ('::error::stdout: ' + $_) }
+        # Only the interesting lines: the annotation budget is ten per step.
+        Get-Content -LiteralPath $out | Where-Object { "$_" -match 'Join request|Approved|Denied|failed|error|warn|status ' } |
+            Select-Object -Last 8 | ForEach-Object { Write-Host ('::error::log: ' + $_) }
     }
     if (Test-Path -LiteralPath $err) {
         Get-Content -LiteralPath $err | Select-Object -Last 12 | ForEach-Object { Write-Host ('::error::stderr: ' + $_) }
