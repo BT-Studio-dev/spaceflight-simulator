@@ -104,6 +104,9 @@ namespace NewWorldLan
         public bool Verbose;
         public bool AutoJoinDefaultRoom = false;
         public string DefaultRoomName = "LAN World";
+        // Names listed in `admins=` get the client's moderation menu (kick, ban,
+        // mute) and take ownership of the server-created room. Case-insensitive.
+        public readonly List<string> Admins = new List<string>();
 
         public static Config Load(string[] args, out string error)
         {
