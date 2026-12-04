@@ -31,7 +31,6 @@
 * **Signing:** v1 (JAR), v2. Replacing an installed app requires the *same* signing certificate; a modified build is signed with a different key than the Play Store copy, so it means "App not installed" until the installed copy is uninstalled (back up `Android/media/com.StefMorojna.SpaceflightSimulator/files/Saving` first).
 * **Native ABIs:** armeabi-v7a (32-bit only) — **this is the usual "App not installed" / "not compatible" cause**: chipsets that dropped 32-bit support (Pixel 7 and newer, most Snapdragon 8 Gen 2+ flagships, Android 14+ 64-bit-only devices) refuse this APK no matter what you do. It also caps the app near 3-4 GB of address space, which is where big saves stutter.
 * **Code:** 4 dex file(s), Unity IL2CPP native runtime.
-* **Checksum:** matches the expected `75bf1d2dce4580bd2166b3095bef50…`.
 * **vs baseline:** same versionCode — Android refuses unless it is signed with the same key *and* reinstalled over an identical build.
 * **Certificate:** same as the baseline signer.
 
