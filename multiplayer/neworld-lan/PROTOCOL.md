@@ -198,7 +198,7 @@ implemented in `NewWorldLanServer.cs`.
 | Packet | Fields |
 | :--- | :--- |
 | `AdminRequestPlayers` 35 | *(empty)* — client asks for the full player list |
-| `AdminPlayerList` 36 | `int count` + `PlayerInfoData` each |
+| `AdminPlayerList` 36 | `int count` + `AdminPlayerInfo` each: `int Id`, `string Username`, `int RoomId`, `string RoomName`, `bool IsAdmin`, `bool IsMuted`, `int PingMs` |
 | `AdminAction` 37 | `byte Action`, `int TargetPlayerId`, `string Reason` |
 | `AdminResult` 38 | `bool Success`, `byte Action`, `string TargetUsername`, `string Message` |
 | `AdminState` 39 | `bool IsAdmin`, `string Message` |

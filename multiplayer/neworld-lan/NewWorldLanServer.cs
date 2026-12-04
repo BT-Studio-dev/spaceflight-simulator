@@ -1359,6 +1359,17 @@ namespace NewWorldLan
             }
         }
 
+        static int PingMsOf(PlayerRec player)
+        {
+            try
+            {
+                double ms = player.Connection.AverageRoundtripTime * 1000.0;
+                if (ms < 0.0) return 0;
+                return ms > 60000.0 ? 60000 : (int)ms;
+            }
+            catch { return 0; }
+        }
+
         void OnAdminRequestPlayers(PlayerRec player)
         {
             if (!player.IsAdmin)
@@ -1373,14 +1384,15 @@ namespace NewWorldLan
                 msg.Write(players.Count);
                 foreach (PlayerRec p in players.Values)
                 {
+                    // AdminPlayerInfo: id, name, room id, room name, admin, muted, ping.
                     msg.Write(p.Id);
                     msg.Write(p.Name);
-                    msg.Write(p.R);
-                    msg.Write(p.G);
-                    msg.Write(p.B);
-                    msg.Write(p.ControlledRocket);
+                    msg.Write(p.RoomId);
+                    RoomRec room;
+                    msg.Write(p.RoomId >= 0 && rooms.TryGetValue(p.RoomId, out room) ? room.Name : "");
                     msg.Write(p.IsAdmin);
                     msg.Write(p.Muted);
+                    msg.Write(PingMsOf(p));
                 }
                 SendTo(player.Connection, msg, NetDeliveryMethod.ReliableOrdered);
             }
