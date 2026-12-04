@@ -1,8 +1,8 @@
 {
   "file": "Spaceflight.Simulator_1.7.00.0_arm32-slim.apk",
   "size_bytes": 90762017,
-  "sha256": "a1dad167f36043493d65eb2926a0b0bef4d72574141d98fcba874d44fe29fa9e",
-  "md5": "14e5a06d68c88bae2e2dbe5dd1f220d5",
+  "sha256": "0f2ab37310402dcfbe2533f3e867ae102c4e60ed0edfadeb6b9901819b251afa",
+  "md5": "07d86d4074b04750eb83dc9ce9d83aa6",
   "entries": 1468,
   "dex_files": [
     "classes.dex",
@@ -28,7 +28,7 @@
   ],
   "v2_signing": true,
   "v3_signing": true,
-  "signer_cert_proxy_sha256": "53be320b4cffdd5e85b640fcedd2d149bb363fe0c509655c1a254b13c322a87b",
+  "signer_cert_proxy_sha256": "a6a95c21291c96a999c78f8fe46cc4a8904b38e1629fd54f3568dadbaed32b1c",
   "package": "com.StefMorojna.SpaceflightSimulator",
   "versionCode": 1139,
   "versionName": "1.7.00.0",
