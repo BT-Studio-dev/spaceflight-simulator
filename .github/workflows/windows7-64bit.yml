@@ -41,7 +41,7 @@ jobs:
 
   windows7-x64:
     name: Windows 7 SP1 x64 Complete Build (Release 'r')
-    needs: build-rust-win7-booster
+    needs: [build-rust-win7-booster, neworld-lan-server]
     runs-on: ubuntu-latest
 
     steps:
@@ -55,6 +55,14 @@ jobs:
         with:
           name: SFS_Win7_FPS_Booster_Exe
           path: .
+
+      # One download should be enough to play: the same zip carries the game, the
+      # NEW WORLD client and this LAN server.
+      - name: Download the LAN server package
+        uses: actions/download-artifact@v4
+        with:
+          name: SFS-NEW-WORLD-Experimental-LAN-Server
+          path: /tmp/lan-package
 
       - name: Audit SFS_Win7_FPS_Booster.exe Disassembly (Zero AVX/AVX2 or Bad Opcodes)
         run: |
@@ -151,6 +159,13 @@ jobs:
             --exclude='rust_fps_booster/target' \
             ./ "/tmp/pkg_full/Spaceflight Simulator 1.6.00.16 (Win7 x64)/"
           python3 windows7_fix/install_multiplayer_payload.py "/tmp/pkg_full/Spaceflight Simulator 1.6.00.16 (Win7 x64)"
+          if [ -f /tmp/lan-package/SFS-NEW-WORLD-Experimental-LAN-Server.zip ]; then
+            unzip -q /tmp/lan-package/SFS-NEW-WORLD-Experimental-LAN-Server.zip -d "/tmp/pkg_full/Spaceflight Simulator 1.6.00.16 (Win7 x64)/"
+            ls -l "/tmp/pkg_full/Spaceflight Simulator 1.6.00.16 (Win7 x64)/SFS-NEW-WORLD-Experimental-LAN-Server/"
+          else
+            echo "::error::LAN server package missing from the artifacts"
+            exit 1
+          fi
           (cd /tmp/pkg_full && zip -6 -r /tmp/SFS-1.6.00.16-Experimental-Play-Update.zip "Spaceflight Simulator 1.6.00.16 (Win7 x64)")
           unzip -tq /tmp/SFS-1.6.00.16-Experimental-Play-Update.zip
           ls -lh /tmp/SFS-1.6.00.16-Experimental-Play-Update.zip
