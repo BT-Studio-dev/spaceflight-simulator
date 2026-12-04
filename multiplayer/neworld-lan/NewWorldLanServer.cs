@@ -398,6 +398,11 @@ namespace NewWorldLan
             Log.Field("discovery", cfg.DiscoveryPort + "   UDP, needed for 'Refresh (LAN)'");
             Log.Field("players", cfg.MaxPlayers + " max, " + cfg.DefaultRoomSize + " per room, " + cfg.MaxRooms + " rooms");
             Log.Field("password", cfg.Password.Length == 0 ? "none" : "set - kept as plain text in server.cfg");
+            Log.Field("room", "'" + cfg.DefaultRoomName + "'  " + cfg.DefaultRoomSize + " players" +
+                               (cfg.AutoJoinDefaultRoom ? ", auto-join" : ""));
+            Log.Field("admins", cfg.Admins.Count == 0
+                ? "none - nobody can kick, ban or mute"
+                : string.Join(", ", cfg.Admins.ToArray()) + "   (own the room, can kick/ban/mute)");
             List<string> addresses = LocalAddresses();
             Log.Field("address", addresses[0] + ":" + peer.Port);
             for (int i = 1; i < addresses.Count; i++)

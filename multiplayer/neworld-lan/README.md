@@ -73,6 +73,23 @@ the source is newer, which is harmless).
    **Add server** and enter that address.
 | `admins` | *(empty)* | names that get the moderation menu and own the default room |
 
+### Checking the settings you edited
+
+`server.cfg` is read **once, at start-up**. Saving the file changes nothing
+until you close the black window and run `Start-LAN-Server.cmd` again. The
+start-up block echoes what it loaded:
+
+```
+  name        sfs liekg
+  game port   9806   UDP, players connect here
+  password    none
+  room        'lie_kg'  8 players
+  admins      lie_kg   (own the room, can kick/ban/mute)
+```
+
+If `admins` says `none`, that line of the file was not read (typo in the key,
+spaces around `=`, or the server was not restarted).
+
 ## Rooms, owners and admins
 
 * **Create a room and you own it.** The owner's name appears in the room list and
