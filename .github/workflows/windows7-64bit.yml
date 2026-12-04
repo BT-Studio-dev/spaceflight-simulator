@@ -222,6 +222,23 @@ jobs:
         shell: pwsh
         run: ./.github/scripts/test-neworld-lan-server.ps1
 
+  publish-neworld-lan-zip:
+    name: Publish experimental NEW WORLD LAN server ZIP
+    if: github.event_name == 'push' && github.ref == 'refs/heads/arena/1ae5a14f-spaceflight-simulator-1-6-0-0' && contains(github.event.head_commit.message, '[neworld-lan-zip-only]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish new asset without replacing existing files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          zip='multiplayer/updates/neworld-lan/SFS-NEW-WORLD-Experimental-LAN-Server.zip'
+          echo '635dff19c610b66a4489617f3f5a7870b815177a920d0b18ee7d877be3896eb1  '"$zip" | sha256sum -c -
+          unzip -tq "$zip"
+          gh release upload r "$zip"
+
   combined-multiplayer:
     name: Build combined experimental multiplayer DLL
     # Keep a single workflow; this job runs only for an intentional combined update.
