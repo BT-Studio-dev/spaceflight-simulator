@@ -170,9 +170,27 @@ namespace NewWorldLan
                 case "chatcooldown": ChatMessageCooldown = double.Parse(value, CultureInfo.InvariantCulture); break;
                 case "autoroomin": AutoJoinDefaultRoom = ParseBool(value); break;
                 case "roomname": DefaultRoomName = value; break;
+                case "admins":
+                    Admins.Clear();
+                    foreach (string name in (value ?? "").Split(','))
+                    {
+                        string trimmed = name.Trim();
+                        if (trimmed.Length > 0) Admins.Add(trimmed);
+                    }
+                    break;
                 case "verbose": Verbose = ParseBool(value); break;
                 default: Log.Warn("Unknown setting: " + key); break;
             }
+        }
+
+        public bool IsAdminName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            foreach (string admin in Admins)
+            {
+                if (string.Equals(admin, name, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
         }
 
         static bool ParseBool(string s)
@@ -187,6 +205,14 @@ namespace NewWorldLan
             if (p < 1 || p > 65535) throw new ArgumentOutOfRangeException("port", "Port must be 1-65535.");
             return p;
         }
+    }
+
+    internal enum AdminAction : byte
+    {
+        Kick = 0,
+        Ban = 1,
+        Mute = 2,
+        Unmute = 3,
     }
 
     internal static class Log
@@ -275,6 +301,7 @@ namespace NewWorldLan
         public int RoomId = -1;
         public int ControlledRocket = -1;
         public bool Muted;
+        public bool IsAdmin;
         // A room request that arrived before the handshake finished; the tick thread
         // performs the join once the connection is really up (see JoinRoom).
         public int PendingRoomId = -1;
@@ -315,6 +342,8 @@ namespace NewWorldLan
         readonly Dictionary<NetConnection, PlayerRec> players = new Dictionary<NetConnection, PlayerRec>();
         readonly Dictionary<int, RoomRec> rooms = new Dictionary<int, RoomRec>();
         readonly Dictionary<int, RocketRec> rockets = new Dictionary<int, RocketRec>();
+        readonly HashSet<string> banned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int defaultRoomId = -1;
         int nextPlayerId;
         int nextRoomId = 1;
         int nextRocketId = 1;
@@ -507,6 +536,8 @@ namespace NewWorldLan
             else if (status == NetConnectionStatus.Connected)
             {
                 Log.Info("handshake complete for " + connection.RemoteEndPoint);
+                SendAdminStateFor(connection);
+                ClaimDefaultRoomFor(connection);
                 if (cfg.AutoJoinDefaultRoom) AutoJoinDefaultRoomFor(connection);
             }
             else
@@ -522,7 +553,7 @@ namespace NewWorldLan
                 PlayerRec player;
                 if (!players.TryGetValue(connection, out player)) return;
                 RoomRec room;
-                if (!rooms.TryGetValue(1, out room)) return;
+                if (defaultRoomId < 0 || !rooms.TryGetValue(defaultRoomId, out room)) return;
                 if (player.RoomId == room.Id) return;
                 JoinRoom(player, room, room.Code);
                 BroadcastRoomList();
@@ -601,6 +632,11 @@ namespace NewWorldLan
                     Deny(connection, "Server is full (" + players.Count + "/" + cfg.MaxPlayers + ").");
                     return;
                 }
+                if (banned.Contains(username))
+                {
+                    Deny(connection, "You are banned from this server.");
+                    return;
+                }
                 if (cfg.Password.Length > 0 && password != cfg.Password)
                 {
                     Deny(connection, "Wrong password.");
@@ -620,6 +656,7 @@ namespace NewWorldLan
                 player.Id = nextPlayerId++;
                 player.Name = username;
                 player.R = r; player.G = g; player.B = b;
+                player.IsAdmin = cfg.IsAdminName(username);
 
                 NetOutgoingMessage approve = peer.CreateMessage();
                 WriteJoinResponse(approve, player, cfg.StartWorldTime);
@@ -677,8 +714,8 @@ namespace NewWorldLan
                 case Proto.P.ResyncRequest: OnResync(player, im); break;
                 case Proto.P.TimewarpRequest: OnTimewarpRequest(player, im); break;
                 case Proto.P.TimewarpVote: break;                 // no voting on a LAN server
-                case Proto.P.AdminRequestPlayers: break;          // moderation is not implemented
-                case Proto.P.AdminAction: break;
+                case Proto.P.AdminRequestPlayers: OnAdminRequestPlayers(player); break;
+                case Proto.P.AdminAction: OnAdminAction(player, im); break;
 
                 // Server-to-client packets: never relayed from a client.
                 case Proto.P.JoinRequest:
@@ -721,6 +758,7 @@ namespace NewWorldLan
             room.OwnerId = -1;
             room.WorldTime = cfg.StartWorldTime;
             rooms[room.Id] = room;
+            defaultRoomId = room.Id;
         }
 
         void OnRoomListRequest(PlayerRec player)
@@ -957,7 +995,7 @@ namespace NewWorldLan
                 msg.Write(p.G);
                 msg.Write(p.B);
                 msg.Write(p.ControlledRocket);
-                msg.Write(false);   // isAdmin
+                msg.Write(p.IsAdmin);
                 msg.Write(p.Muted);
             }
             SendTo(to.Connection, msg, NetDeliveryMethod.ReliableOrdered);
@@ -1023,7 +1061,7 @@ namespace NewWorldLan
                 msg.Write(p.G);
                 msg.Write(p.B);
                 msg.Write(p.ControlledRocket);
-                msg.Write(false);
+                msg.Write(p.IsAdmin);
                 msg.Write(p.Muted);
             }
             BroadcastRoom(roomId, msg, NetDeliveryMethod.ReliableOrdered, -1);
@@ -1042,6 +1080,11 @@ namespace NewWorldLan
             catch (Exception e) { Log.Warn("bad chat from " + player.Name + ": " + e.Message); return; }
 
             if (string.IsNullOrWhiteSpace(message)) return;
+            if (player.Muted)
+            {
+                Log.Info("dropped chat from muted '" + player.Name + "'");
+                return;
+            }
             if (message.Length > 400) message = message.Substring(0, 400);
 
             Log.Chat(player.Name, message);
@@ -1232,6 +1275,162 @@ namespace NewWorldLan
         {
             foreach (PlayerRec p in players.Values) if (p.Id == playerId) return p.RoomId == roomId;
             return false;
+        }
+
+        // -------------------------------------------------------------- moderation
+
+        PlayerRec PlayerById(int id)
+        {
+            foreach (PlayerRec p in players.Values) if (p.Id == id) return p;
+            return null;
+        }
+
+        void SendAdminStateFor(NetConnection connection)
+        {
+            lock (gate)
+            {
+                PlayerRec player;
+                if (!players.TryGetValue(connection, out player)) return;
+                NetOutgoingMessage state = NewMessage(Proto.P.AdminState);
+                state.Write(player.IsAdmin);
+                state.Write(player.IsAdmin ? "You are an admin on this server." : "");
+                SendTo(player.Connection, state, NetDeliveryMethod.ReliableOrdered);
+            }
+        }
+
+        // The room the server creates itself has no owner; the first admin to join
+        // takes it, so the moderation menu has a room to work from.
+        void ClaimDefaultRoomFor(NetConnection connection)
+        {
+            lock (gate)
+            {
+                PlayerRec player;
+                if (!players.TryGetValue(connection, out player)) return;
+                if (!player.IsAdmin) return;
+                RoomRec room;
+                if (defaultRoomId < 0 || !rooms.TryGetValue(defaultRoomId, out room)) return;
+                if (room.OwnerId >= 0) return;
+
+                room.OwnerId = player.Id;
+                NetOutgoingMessage owner = NewMessage(Proto.P.RoomOwner);
+                owner.Write(room.Id);
+                owner.Write(room.OwnerId);
+                owner.Write(player.Name);
+                BroadcastAll(owner, NetDeliveryMethod.ReliableOrdered);
+                Log.Info("'" + player.Name + "' now owns room #" + room.Id + " '" + room.Name + "'");
+            }
+        }
+
+        void OnAdminRequestPlayers(PlayerRec player)
+        {
+            if (!player.IsAdmin)
+            {
+                SendAdminResult(player, false, (byte)AdminAction.Kick, "", "You are not an admin.");
+                return;
+            }
+
+            lock (gate)
+            {
+                NetOutgoingMessage msg = NewMessage(Proto.P.AdminPlayerList);
+                msg.Write(players.Count);
+                foreach (PlayerRec p in players.Values)
+                {
+                    msg.Write(p.Id);
+                    msg.Write(p.Name);
+                    msg.Write(p.R);
+                    msg.Write(p.G);
+                    msg.Write(p.B);
+                    msg.Write(p.ControlledRocket);
+                    msg.Write(p.IsAdmin);
+                    msg.Write(p.Muted);
+                }
+                SendTo(player.Connection, msg, NetDeliveryMethod.ReliableOrdered);
+            }
+        }
+
+        void SendAdminResult(PlayerRec player, bool success, byte action, string target, string message)
+        {
+            NetOutgoingMessage result = NewMessage(Proto.P.AdminResult);
+            result.Write(success);
+            result.Write(action);
+            result.Write(target ?? "");
+            result.Write(message ?? "");
+            SendTo(player.Connection, result, NetDeliveryMethod.ReliableOrdered);
+        }
+
+        void OnAdminAction(PlayerRec player, NetIncomingMessage im)
+        {
+            byte action;
+            int targetId;
+            string reason;
+            try
+            {
+                action = im.ReadByte();
+                targetId = im.ReadInt32();
+                reason = im.ReadString() ?? "";
+            }
+            catch (Exception e)
+            {
+                Log.Warn("bad admin action from " + player.Name + ": " + e.Message);
+                return;
+            }
+
+            lock (gate)
+            {
+                if (!player.IsAdmin)
+                {
+                    SendAdminResult(player, false, action, "", "You are not an admin.");
+                    return;
+                }
+
+                PlayerRec target = PlayerById(targetId);
+                if (target == null)
+                {
+                    SendAdminResult(player, false, action, "", "That player has already left.");
+                    return;
+                }
+
+                switch ((AdminAction)action)
+                {
+                    case AdminAction.Kick:
+                    case AdminAction.Ban:
+                    {
+                        bool ban = (AdminAction)action == AdminAction.Ban;
+                        if (ban) banned.Add(target.Name);
+                        Log.Info("'" + player.Name + "' " + (ban ? "banned" : "kicked") + " '" + target.Name + "'" +
+                                 (reason.Length == 0 ? "" : " - " + reason));
+                        SendAdminResult(player, true, action, target.Name, ban ? "Player banned." : "Player kicked.");
+
+                        NetOutgoingMessage kicked = NewMessage(Proto.P.Kicked);
+                        kicked.Write(ban);
+                        kicked.Write(false);          // room ban only
+                        kicked.Write(reason);
+                        SendTo(target.Connection, kicked, NetDeliveryMethod.ReliableOrdered);
+                        try { target.Connection.Disconnect(ban ? "Banned by an admin." : "Kicked by an admin."); }
+                        catch (Exception e) { Log.Debug("disconnect failed: " + e.Message); }
+                        break;
+                    }
+
+                    case AdminAction.Mute:
+                    case AdminAction.Unmute:
+                    {
+                        target.Muted = (AdminAction)action == AdminAction.Mute;
+                        Log.Info("'" + player.Name + "' " + (target.Muted ? "muted" : "unmuted") + " '" + target.Name + "'");
+                        SendAdminResult(player, true, action, target.Name, target.Muted ? "Player muted." : "Player unmuted.");
+                        foreach (RoomRec room in rooms.Values) SendPlayerListToRoom(room.Id);
+
+                        NetOutgoingMessage state = NewMessage(Proto.P.AdminState);
+                        state.Write(target.IsAdmin);
+                        state.Write(target.Muted ? "An admin muted you." : "An admin unmuted you.");
+                        SendTo(target.Connection, state, NetDeliveryMethod.ReliableOrdered);
+                        break;
+                    }
+
+                    default:
+                        SendAdminResult(player, false, action, "", "Unknown admin action " + action + ".");
+                        break;
+                }
+            }
         }
 
         // ------------------------------------------------------------ broadcasts
@@ -1545,6 +1744,7 @@ namespace NewWorldLan
             Console.WriteLine("  --maxplayers 8           connection limit");
             Console.WriteLine("  --maxrooms 16            room limit");
             Console.WriteLine("  --roomname \"LAN World\"   default room created at startup");
+            Console.WriteLine("  --admins Alice,Bob       names allowed to kick, ban and mute");
             Console.WriteLine("  --difficulty 1           byte sent to clients (game difficulty)");
             Console.WriteLine("  --starttime 1000000      initial world time in seconds");
             Console.WriteLine("  --updaterate 20          rocket update period (ms) sent to clients");

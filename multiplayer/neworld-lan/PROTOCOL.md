@@ -192,3 +192,18 @@ packets carry global ids.
 Admin/moderation packets (`Admin*`, `Kicked`), time-warp voting, the planets
 pack handshake, world persistence, and `RocketState` semantics are not
 implemented in `NewWorldLanServer.cs`.
+
+## Moderation (implemented since the first LAN build)
+
+| Packet | Fields |
+| :--- | :--- |
+| `AdminRequestPlayers` 35 | *(empty)* — client asks for the full player list |
+| `AdminPlayerList` 36 | `int count` + `PlayerInfoData` each |
+| `AdminAction` 37 | `byte Action`, `int TargetPlayerId`, `string Reason` |
+| `AdminResult` 38 | `bool Success`, `byte Action`, `string TargetUsername`, `string Message` |
+| `AdminState` 39 | `bool IsAdmin`, `string Message` |
+| `Kicked` 34 | `bool Banned`, `bool RoomBan`, `string Reason` |
+
+`AdminActionType`: `Kick = 0`, `Ban = 1`, `Mute = 2`, `Unmute = 3`. The server
+only accepts these from players whose name is listed in `admins=`, and answers a
+refusal with `AdminResult(false, ...)` instead of ignoring the request.

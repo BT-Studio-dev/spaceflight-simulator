@@ -27,7 +27,7 @@ author, and it ships no part of the mod.
 | Chat relay (server sets the sender id) | implemented |
 | World clock (`UpdateWorldTime`), server stats panel | implemented |
 | Rockets: global id assignment, create/destroy echo, state relay, resync, authority | implemented (opaque relay) |
-| Admin / moderation packets | ignored |
+| Admin / moderation packets | implemented for names in `admins=` (kick, ban, mute, unmute) |
 | Time warp voting | denied (server answers "not active") |
 | World save to disk | not yet — the world lives as long as the server runs |
 | Planets pack sync, cheats, per-player rockets | not implemented |
@@ -71,6 +71,26 @@ the source is newer, which is harmless).
 5. Tell friends the address printed in the server window, e.g. `192.168.1.20:9806`.
    They use the same steps; if the LAN scan finds nothing they press
    **Add server** and enter that address.
+| `admins` | *(empty)* | names that get the moderation menu and own the default room |
+
+## Rooms, owners and admins
+
+* **Create a room and you own it.** The owner's name appears in the room list and
+  the ROOMS panel, and `ROOM OWNER` packets are sent to everyone in the room.
+* If the owner leaves, ownership moves to the player who has been in the room
+  longest, and the change is broadcast.
+* The room the server creates at start-up (`roomname=`) has **no owner** until an
+  admin connects — the first admin to join takes it.
+* **Moderation is opt-in by name.** Put your in-game name in `server.cfg`:
+
+  ```
+  admins=Alice,Bob
+  ```
+
+  Those names get the in-game player list with kick / ban / mute / unmute, and the
+  server answers with the matching result lines. Bans last until the server is
+  restarted (nothing is written to disk). Muted players keep playing but their
+  chat is dropped.
 
 ## What the server window shows
 
