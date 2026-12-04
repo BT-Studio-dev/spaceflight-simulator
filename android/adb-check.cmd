@@ -83,6 +83,18 @@ echo Verdict: !VERDICT!
 echo.
 if not "!VERDICT!"=="OK - this phone can run the APK" exit /b 4
 
+if /i "%~1"=="/fix" (
+  echo Turning off the package verifier for this device...
+  "%ADB%" shell settings put global verifier_verify_adb_installs 0
+  "%ADB%" shell settings put global package_verifier_enable 0
+  echo.
+  echo Done. Now retry the install:
+  echo     "%ADB%" install -r "path\to\game.apk"
+  echo If it still fails, open Play Store ^> Play Protect ^> gear icon
+  echo and switch off "Scan apps with Play Protect", then retry.
+  exit /b 0
+)
+
 if "%~1"=="" (
   echo Pass an APK to try the install, for example:
   echo     adb-check.cmd "%USERPROFILE%\Downloads\Spaceflight.Simulator_1.7.00.0_arm32-slim.apk"
