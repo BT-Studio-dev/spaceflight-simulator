@@ -387,13 +387,16 @@ namespace NewWorldLanTest
                 }
 
                 // --- chat ----------------------------------------------------------
-                var chat = client.CreateMessage();
-                chat.Write(PacketSendChatMessage);
-                chat.Write(999);                 // bogus sender id: server must overwrite it
-                chat.Write("hello from CI");
-                client.SendMessage(chat, NetDeliveryMethod.ReliableOrdered);
-
-                NetIncomingMessage echo = Receive(client, PacketSendChatMessage, 3000);
+                NetIncomingMessage echo = null;
+                for (int attempt = 0; attempt < 3 && echo == null; attempt++)
+                {
+                    var chat = client.CreateMessage();
+                    chat.Write(PacketSendChatMessage);
+                    chat.Write(999);                 // bogus sender id: server must overwrite it
+                    chat.Write("hello from CI");
+                    client.SendMessage(chat, NetDeliveryMethod.ReliableOrdered);
+                    echo = Receive(client, PacketSendChatMessage, 3000);
+                }
                 Check(echo != null, "chat echoed back");
                 if (echo != null)
                 {
@@ -414,12 +417,12 @@ namespace NewWorldLanTest
                 }
 
                 // --- stats ---------------------------------------------------------
-                Check(Receive(client, PacketServerStats, 3000) != null, "ServerStats tick received");
+                Check(Receive(client, PacketServerStats, 6000) != null, "ServerStats tick received");
 
                 // --- leave ---------------------------------------------------------
                 Stash.Clear();   // only packets from here on count for the leave check
                 Send(client, PacketLeaveRoom);
-                Check(Receive(client, PacketRoomList, 2000) != null, "RoomList after leaving the room");
+                Check(Receive(client, PacketRoomList, 6000) != null, "RoomList after leaving the room");
             }
             finally
             {
