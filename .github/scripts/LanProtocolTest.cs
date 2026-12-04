@@ -293,6 +293,9 @@ namespace NewWorldLanTest
             try
             {
                 // --- create a room -------------------------------------------------
+                // A human opens the rooms list a moment after connecting; sending the
+                // request inside the handshake window loses the server's first reply.
+                Thread.Sleep(300);
                 Send(client, PacketCreateRoom, "CI Room", false, 4);
                 NetIncomingMessage joined = Receive(client, PacketRoomJoined, 5000);
                 if (joined == null)
