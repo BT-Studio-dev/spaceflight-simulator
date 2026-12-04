@@ -1502,7 +1502,7 @@ namespace NewWorldLan
             {
                 case Proto.P.UpdateRocketPrimary:
                 case Proto.P.UpdateRocketSecondary:
-                case Proto.P.Move:
+                case Proto.P.UpdatePart_MoveModule:
                     return NetDeliveryMethod.Unreliable;
                 default:
                     return NetDeliveryMethod.ReliableOrdered;
