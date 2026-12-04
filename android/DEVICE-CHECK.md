@@ -25,7 +25,7 @@ adb shell getprop ro.build.version.sdk       # must be 23 or higher (Android 6.0
 | `arm64-v8a,armeabi-v7a,armeabi` | ✅ installs and runs (32-bit mode) |
 | `armeabi-v7a,armeabi` | ✅ installs and runs (32-bit phone) |
 | `arm64-v8a` only | ❌ for the published file — but see **the 64-bit route** below |
-| `x86`, `x86_64` only (emulator / x86 tablet) | ❌ for the published file — same route, with an x86_64 base |
+| `x86`, `x86_64` only (emulator / x86 tablet) | ❌ for the published file — `INSTALL_FAILED_NO_MATCHING_ABIS`; see "x86 / x86_64 devices" in `README.md` (ARM translation or an x86 base, nothing else) |
 
 A `1 GB RAM` phone almost always *is* in the ✅ rows: it is old enough to still
 carry 32-bit support. On those, the install blocker is usually storage, not the

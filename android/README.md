@@ -86,6 +86,35 @@ whether the device is `arm64-v8a` only (this APK can never install there, and no
 repack can change that) or still carries `armeabi-v7a` (fine, and then the blocker
 is storage or the Android version, not the CPU).
 
+## x86 / x86_64 devices (Intel Atom phones, Android emulators)
+
+If `ro.product.cpu.abilist` says `x86` (or `x86_64` without `x86`), the APK is
+refused before anything else runs. The installer reports
+`INSTALL_FAILED_NO_MATCHING_ABIS`; the file manager only translates that into
+"App not installed", which is why it looks like a corrupt download. It is not: the
+archive contains `armeabi-v7a` machine code and the CPU cannot execute it.
+
+On real x86 hardware (Asus ZenFone 2/4 with Intel SoCs, some Lenovo/Asus tablets,
+Chinese x86 tablets) there is **no ARM translation layer** — ARM apps simply do not
+run. The options are:
+
+1. **A different device** with `armeabi-v7a` or `arm64-v8a` in its ABI list.
+2. **An environment with ARM translation** on an x86_64 PC: BlueStacks 5 (ARM
+   instances), LDPlayer 9, or Windows Subsystem for Android on Windows 11. Unity
+   IL2CPP apps often work there, sometimes crash — worth one attempt, not a
+   guarantee.
+3. **An x86 build of the game.** None is published; building one needs the Unity
+   project and the Android NDK, exactly like the arm64 case. If an x86 or x86_64
+   base APK ever exists, `.github/workflows/android-arm64.yml` assembles it the
+   same way (it accepts any base that has a 64-bit library, and an `x86`-only base
+   would need the script's ABI rule relaxed).
+
+Reading the real error instead of the toast: `adb install -r file.apk` prints
+`INSTALL_FAILED_NO_MATCHING_ABIS` (ABI), `INSTALL_FAILED_INSUFFICIENT_STORAGE`
+(space), `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (different signing key),
+`INSTALL_FAILED_OLDER_SDK` (Android too old). Those four cover every case in this
+document.
+
 ## Reading the numbers on a 1 GB phone (CPU 100%, RAM 700 MB, battery 20%)
 
 Those three readings together describe a device running the game *at* its ceiling,
