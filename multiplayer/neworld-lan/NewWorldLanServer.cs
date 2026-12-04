@@ -1183,38 +1183,30 @@ namespace NewWorldLan
 
         void SendTo(NetConnection connection, NetOutgoingMessage msg, NetDeliveryMethod method)
         {
-            if (connection == null || connection.Status != NetConnectionStatus.Connected)
-            {
-                peer.ReleaseMessage(msg);
-                return;
-            }
+            if (connection == null || connection.Status != NetConnectionStatus.Connected) return;
             peer.SendMessage(msg, connection, method);
         }
 
         void BroadcastAll(NetOutgoingMessage msg, NetDeliveryMethod method)
         {
-            bool sent = false;
+            // Lidgren recycles an outgoing message once every send has completed,
+            // so the same instance may be handed to several connections.
             foreach (NetConnection c in peer.Connections)
             {
                 if (c.Status != NetConnectionStatus.Connected) continue;
                 peer.SendMessage(msg, c, method);
-                sent = true;
             }
-            if (!sent) peer.ReleaseMessage(msg);
         }
 
         void BroadcastRoom(int roomId, NetOutgoingMessage msg, NetDeliveryMethod method, int exceptPlayerId)
         {
-            bool sent = false;
             foreach (PlayerRec p in players.Values)
             {
                 if (p.RoomId != roomId) continue;
                 if (p.Id == exceptPlayerId) continue;
                 if (p.Connection.Status != NetConnectionStatus.Connected) continue;
                 peer.SendMessage(msg, p.Connection, method);
-                sent = true;
             }
-            if (!sent) peer.ReleaseMessage(msg);
         }
 
         static readonly Random Rng = new Random();
