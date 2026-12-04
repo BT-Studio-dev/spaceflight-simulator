@@ -8,6 +8,7 @@ Complete portable **64-bit (`x64`) Windows** build of **Spaceflight Simulator `v
 
 | Release Package | Platform | Description |
 | :--- | :---: | :--- |
+| **[`SFS-1.6.00.16-Experimental-Play-Update.zip`](https://github.com/BT-Studio-dev/spaceflight-simulator/releases/download/r/SFS-1.6.00.16-Experimental-Play-Update.zip)** | Windows 7 SP1 / 8.1 / 10 / 11 (`64-bit / x64`) | **Recommended: one download with everything** — the game, the SFS NEW WORLD multiplayer client and the experimental LAN server in `SFS-NEW-WORLD-Experimental-LAN-Server\` (run `Play-LAN.cmd` inside it). |
 | **[`SFS-1.6.00.16-Windows7-x64-Complete.zip`](https://github.com/BT-Studio-dev/spaceflight-simulator/releases/download/r/SFS-1.6.00.16-Windows7-x64-Complete.zip)** | Windows 7 SP1 / 8.1 / 10 / 11 (`64-bit / x64`) | Ready-to-play standalone x64 build with `SFS_Win7_FPS_Booster.exe`, hybrid Win 7/10/11 `win7fix.dll`, `icu.dll`, blur-free batched UI cards, 1:1 mouse & card/part click fixes, old-to-new GPU auto-tiering, and Challenge Mode `Cheats`. |
 
 ---

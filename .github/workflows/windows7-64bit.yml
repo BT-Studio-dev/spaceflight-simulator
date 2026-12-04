@@ -168,6 +168,11 @@ jobs:
           fi
           (cd /tmp/pkg_full && zip -6 -r /tmp/SFS-1.6.00.16-Experimental-Play-Update.zip "Spaceflight Simulator 1.6.00.16 (Win7 x64)")
           unzip -tq /tmp/SFS-1.6.00.16-Experimental-Play-Update.zip
+          # Fail loudly instead of shipping a play update without the LAN server.
+          unzip -l /tmp/SFS-1.6.00.16-Experimental-Play-Update.zip \
+            | grep -q "SFS-NEW-WORLD-Experimental-LAN-Server/NewWorldLanServer.exe"
+          unzip -l /tmp/SFS-1.6.00.16-Experimental-Play-Update.zip \
+            | grep -q "SFS-NEW-WORLD-Experimental-LAN-Server/server.cfg"
           ls -lh /tmp/SFS-1.6.00.16-Experimental-Play-Update.zip
 
       - name: Upload Build Artifact
