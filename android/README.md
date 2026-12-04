@@ -13,6 +13,26 @@ it is the archive itself, so CI reads it and commits the result:
   one (higher `versionCode`, same package, same certificate) or needs an
   uninstall first.
 
+## Slim rebuild (experimental, separate release)
+
+`.github/workflows/android-slim.yml` rebuilds the published APK in CI:
+
+1. downloads the asset from release `r` and refuses to continue unless its sha256
+   still starts with `75bf1d2d…`;
+2. drops `assets/SignatureKiller/origin.apk` (86.5 MB of second copy of an APK);
+3. `zipalign -p 4`, then signs with a **throwaway key** via `apksigner`;
+4. publishes the result to its own pre-release tag **`android-slim`** — release
+   `r` is never modified — and commits `SLIM-BUILD.md` plus `slim-report.json`.
+
+What you get and what you give up:
+
+* download drops from ~87 MB to roughly a third, install footprint from 352 MB to
+  about 265 MB — this is the variant that fits a low-storage phone;
+* the signature is new, so it installs only after uninstalling any existing copy;
+* if the licensed build needs that payload to answer signature checks, the game
+  may refuse to start — that is precisely why the original stays published and why
+  this one is labelled pre-release/experimental.
+
 ## Reading it yourself
 
 The reader is standard library only, so it runs anywhere Python 3.8+ exists —

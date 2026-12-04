@@ -1,0 +1,163 @@
+name: Build slim Android APK
+
+# There is no Android project in this repository, so nothing here compiles Java or
+# IL2CPP. What this job does instead is rebuild the *published* APK: it drops the
+# 86.5 MB assets/SignatureKiller/origin.apk payload (a second complete APK used only
+# to answer signature/licence checks), aligns the archive and re-signs it with a
+# throwaway key. Result: a ~1/3 size download and a ~265 MB install footprint instead
+# of 352 MB, installable on phones with little free storage.
+#
+# It is deliberately published to its own pre-release tag, never over `r`, because:
+#   * the signature changes, so it cannot install over any existing copy;
+#   * if the signature-killer patch needs that payload at runtime, the game may
+#     refuse to start — that is exactly why the original asset stays untouched.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "build" to confirm stripping and re-signing'
+        required: true
+        default: 'build'
+  push:
+    paths:
+      - ".github/workflows/android-slim.yml"
+      - ".github/scripts/strip_apk_entries.py"
+
+permissions:
+  contents: write
+
+env:
+  SRC_ASSET: "Spaceflight.Simulator_1.7.00.0_apks_kill.apk"
+  SRC_SHA256_PREFIX: "75bf1d2dce4580bd2166b3095bef50"
+  SLIM_ASSET: "Spaceflight.Simulator_1.7.00.0_arm32-slim.apk"
+  SLIM_TAG: "android-slim"
+  KEYSTORE_PASS: "sfs-new-world-slim"
+
+jobs:
+  slim-apk:
+    name: Strip, align, re-sign, publish pre-release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Self-tests
+        run: |
+          python3 .github/scripts/apk_report.py --self-test
+          python3 .github/scripts/strip_apk_entries.py --self-test
+
+      - name: Build, sign and publish
+        # Tolerant on purpose: everything (including failures) lands in
+        # /tmp/build.log, which the next step commits so the outcome is readable.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          exec > >(tee /tmp/build.log) 2>&1
+          set -x
+          rc=0
+
+          echo "== toolchain =="
+          java -version || rc=1
+          ANDROID_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          echo "ANDROID_DIR=$ANDROID_DIR"
+          BT=$(ls -d "$ANDROID_DIR"/build-tools/* 2>/dev/null | sort -V | tail -n 1)
+          echo "build-tools=$BT"
+          APKSIGNER=$(command -v apksigner || true)
+          ZIPALIGN=$(command -v zipalign || true)
+          [ -n "$APKSIGNER" ] || APKSIGNER="$BT/apksigner"
+          [ -n "$ZIPALIGN" ] || ZIPALIGN="$BT/zipalign"
+          if [ ! -x "$APKSIGNER" ] || [ ! -x "$ZIPALIGN" ]; then
+            echo "trying the distribution packages"
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq apksigner zipalign || true
+            APKSIGNER=$(command -v apksigner || echo "$APKSIGNER")
+            ZIPALIGN=$(command -v zipalign || echo "$ZIPALIGN")
+          fi
+          echo "apksigner=$APKSIGNER zipalign=$ZIPALIGN"
+          ls -l "$APKSIGNER" "$ZIPALIGN" || rc=1
+
+          echo "== source apk =="
+          mkdir -p "$RUNNER_TEMP/apk"
+          gh release download r --repo "$GITHUB_REPOSITORY" \
+            --pattern "$SRC_ASSET" --dir "$RUNNER_TEMP/apk" --clobber || rc=1
+          src="$RUNNER_TEMP/apk/$SRC_ASSET"
+          sha256sum "$src" || rc=1
+          if ! sha256sum "$src" | grep -q "^$SRC_SHA256_PREFIX"; then
+            echo "::error::source APK does not match $SRC_SHA256_PREFIX"
+            rc=1
+          fi
+          ls -l "$src"
+
+          echo "== strip =="
+          python3 .github/scripts/strip_apk_entries.py "$src" "$RUNNER_TEMP/slim-unaligned.apk" \
+            --drop assets/SignatureKiller/ || rc=1
+          ls -l "$RUNNER_TEMP/slim-unaligned.apk" || rc=1
+
+          echo "== align =="
+          "$ZIPALIGN" -p -f 4 "$RUNNER_TEMP/slim-unaligned.apk" "$RUNNER_TEMP/slim-aligned.apk" || rc=1
+          ls -l "$RUNNER_TEMP/slim-aligned.apk" || rc=1
+
+          echo "== sign (throwaway key) =="
+          keytool -genkeypair -keystore "$RUNNER_TEMP/slim.keystore" \
+            -storepass "$KEYSTORE_PASS" -keypass "$KEYSTORE_PASS" -alias slim \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Slim community build, O=SFS community, C=XX" || rc=1
+          "$APKSIGNER" sign --ks "$RUNNER_TEMP/slim.keystore" \
+            --ks-pass "pass:$KEYSTORE_PASS" --key-pass "pass:$KEYSTORE_PASS" \
+            --ks-key-alias slim --out "$RUNNER_TEMP/$SLIM_ASSET" \
+            "$RUNNER_TEMP/slim-aligned.apk" || rc=1
+          ls -l "$RUNNER_TEMP/$SLIM_ASSET" || rc=1
+
+          echo "== verify =="
+          "$APKSIGNER" verify --print-certs -v "$RUNNER_TEMP/$SLIM_ASSET" || rc=1
+          python3 .github/scripts/apk_report.py "$RUNNER_TEMP/$SLIM_ASSET" \
+            --json android/slim-report.json || rc=1
+
+          echo "== publish =="
+          if [ -f "$RUNNER_TEMP/$SLIM_ASSET" ] && [ "$rc" = "0" ]; then
+            if gh release view "$SLIM_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "updating existing $SLIM_TAG release"
+            else
+              gh release create "$SLIM_TAG" --repo "$GITHUB_REPOSITORY" \
+                --target "$GITHUB_REF_NAME" --prerelease \
+                --title "Slim Android build (experimental)" \
+                --notes "Re-signed rebuild of the published APK with assets/SignatureKiller/origin.apk removed: smaller download, ~265 MB install footprint instead of 352 MB. Different signing key than \$SRC_ASSET, so uninstall any existing copy first (back up Android/media/com.StefMorojna.SpaceflightSimulator/files/Saving). If the licensed build relies on the removed payload it may refuse to start; the original asset in release 'r' is untouched." || rc=1
+            fi
+            gh release upload "$SLIM_TAG" "$RUNNER_TEMP/$SLIM_ASSET" \
+              --repo "$GITHUB_REPOSITORY" --clobber || rc=1
+          else
+            echo "not publishing: rc=$rc"
+          fi
+
+          sleep 2  # let tee flush before the step exits
+          echo "== result rc=$rc =="
+          exit "$rc"
+
+      - name: Commit the build log
+        if: always()
+        run: |
+          set -uo pipefail
+          mkdir -p android
+          {
+            echo "# Slim APK build log"
+            echo ""
+            echo "Generated by \`.github/workflows/android-slim.yml\` on $(date -u +%Y-%m-%dT%H:%M:%SZ)."
+            echo "Everything below is the raw output of the build step."
+            echo ""
+            echo '```'
+            tail -n 400 /tmp/build.log 2>/dev/null || echo "(no log captured)"
+            echo '```'
+          } > android/SLIM-BUILD.md
+          git config user.name "apk-inspect"
+          git config user.email "apk-inspect@users.noreply.github.com"
+          git add -A android
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+            exit 0
+          fi
+          git commit -m "android: refresh slim build log [apk-report]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
