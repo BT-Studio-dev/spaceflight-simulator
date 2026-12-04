@@ -226,7 +226,10 @@ jobs:
         shell: pwsh
         run: |
           $dir = Join-Path $PWD 'multiplayer\neworld-lan'
-          $stage = Join-Path $env:RUNNER_TEMP 'neworld-lan-zip'
+          # Keep one named folder at the root of the zip: extracting it into the game
+          # folder must not scatter server.cfg and Play-LAN.cmd over the game root.
+          $zipRoot = Join-Path $env:RUNNER_TEMP 'neworld-lan-zip'
+          $stage = Join-Path $zipRoot 'SFS-NEW-WORLD-Experimental-LAN-Server'
           New-Item -ItemType Directory -Force $stage | Out-Null
           foreach ($file in @('NewWorldLanServer.exe', 'Lidgren.Network.dll', 'Start-LAN-Server.cmd',
                               'Play-LAN.cmd', 'server.cfg', 'README.md', 'PROTOCOL.md', 'NewWorldLanServer.cs')) {
@@ -236,7 +239,7 @@ jobs:
           }
           $zip = Join-Path $PWD 'SFS-NEW-WORLD-Experimental-LAN-Server.zip'
           if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
-          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
+          Compress-Archive -Path (Join-Path $zipRoot '*') -DestinationPath $zip
           Get-FileHash -Algorithm SHA256 -LiteralPath $zip | Format-List
 
       - name: Upload the LAN server package
