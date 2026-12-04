@@ -421,6 +421,8 @@ namespace NewWorldLan
                         if (now - lastStats >= 1.0)
                         {
                             lastStats = now;
+                            Log.Debug("tick " + now.ToString("0.0", CultureInfo.InvariantCulture) +
+                                      "s - " + players.Count + " player(s), " + rooms.Count + " room(s), " + rockets.Count + " rocket(s)");
                             SendStats();
                             SendWorldTimes();
                         }

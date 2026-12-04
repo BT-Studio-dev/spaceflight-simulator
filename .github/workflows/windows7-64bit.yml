@@ -222,6 +222,39 @@ jobs:
         shell: pwsh
         run: ./.github/scripts/test-neworld-lan-server.ps1
 
+      - name: Package the LAN server folder
+        shell: pwsh
+        run: |
+          $dir = Join-Path $PWD 'multiplayer\neworld-lan'
+          $stage = Join-Path $env:RUNNER_TEMP 'neworld-lan-zip'
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          foreach ($file in @('NewWorldLanServer.exe', 'Lidgren.Network.dll', 'Start-LAN-Server.cmd',
+                              'Play-LAN.cmd', 'server.cfg', 'README.md', 'PROTOCOL.md', 'NewWorldLanServer.cs')) {
+            $source = Join-Path $dir $file
+            if (-not (Test-Path -LiteralPath $source)) { throw "missing $file in multiplayer/neworld-lan" }
+            Copy-Item -LiteralPath $source -Destination $stage
+          }
+          $zip = Join-Path $PWD 'SFS-NEW-WORLD-Experimental-LAN-Server.zip'
+          if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
+          Get-FileHash -Algorithm SHA256 -LiteralPath $zip | Format-List
+
+      - name: Upload the LAN server package
+        uses: actions/upload-artifact@v4
+        with:
+          name: SFS-NEW-WORLD-Experimental-LAN-Server
+          path: SFS-NEW-WORLD-Experimental-LAN-Server.zip
+          if-no-files-found: error
+
+      - name: Publish the LAN server package to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload r --clobber SFS-NEW-WORLD-Experimental-LAN-Server.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Release upload failed' }
+
   combined-multiplayer:
     name: Build combined experimental multiplayer DLL
     # Keep a single workflow; this job runs only for an intentional combined update.
@@ -271,7 +304,14 @@ jobs:
           Copy-Item "$dep/UITools.dll" "$out/Mods/UITools/UITools.dll"
           Copy-Item multiplayer/client-source/LICENSE "$out/Multiplayer-LICENSE.txt"
           Copy-Item multiplayer/client-source/UPSTREAM.md "$out/Multiplayer-SOURCE.txt"
-          Copy-Item multiplayer/updates/combined/START-HERE.txt $out
+          $startHere = @(
+            'SFS 1.6 - combined multiplayer update (SFSPlayer mod + UI Tools)',
+            '',
+            'Copy the folders in this archive over your game folder and merge them.',
+            'Start the game with SFS_Win7_FPS_Booster.exe.',
+            'Disable the SFS NEW WORLD mod first: both mods patch the same game code.'
+          )
+          Set-Content -LiteralPath (Join-Path $out 'START-HERE.txt') -Value $startHere -Encoding UTF8
           $zipname = 'SFS-1.6-Combined-Multiplayer-DLL-Update.zip'
           Compress-Archive -Path "$out/*" -DestinationPath $zipname
           Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -297,19 +337,6 @@ jobs:
         run: |
           gh release upload r --clobber SFS-1.6-Combined-Multiplayer-DLL-Update.zip
           if ($LASTEXITCODE -ne 0) { throw 'Release upload failed' }
-      - name: Store a direct-download copy in the same branch
-        shell: bash
-        run: |
-          set -euo pipefail
-          cp SFS-1.6-Combined-Multiplayer-DLL-Update.zip multiplayer/updates/combined/
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f multiplayer/updates/combined/SFS-1.6-Combined-Multiplayer-DLL-Update.zip
-          if ! git diff --cached --quiet; then
-            git commit -m '[multiplayer-setup-only] Store combined multiplayer DLL update'
-            git push origin HEAD:refs/heads/arena/1ae5a14f-spaceflight-simulator-1-6-0-0
-          fi
-
   lan-host:
     name: Build experimental in-game LAN host update
     # Keep a single workflow; this job runs only for an intentional combined update.
@@ -364,7 +391,14 @@ jobs:
           Copy-Item "$dep/UITools.dll" "$out/Mods/UITools/UITools.dll"
           Copy-Item multiplayer/client-source/LICENSE "$out/Multiplayer-LICENSE.txt"
           Copy-Item multiplayer/client-source/UPSTREAM.md "$out/Multiplayer-SOURCE.txt"
-          Copy-Item multiplayer/updates/lan-host/START-HERE.txt $out
+          $startHere = @(
+            'SFS 1.6 - experimental in-game LAN host update (SFSPlayer mod)',
+            '',
+            'Copy the folders in this archive over your game folder and merge them.',
+            'Start the game with SFS_Win7_FPS_Booster.exe, then host from the mod menu.',
+            'Disable the SFS NEW WORLD mod first: both mods patch the same game code.'
+          )
+          Set-Content -LiteralPath (Join-Path $out 'START-HERE.txt') -Value $startHere -Encoding UTF8
           $zipname = 'SFS-1.6-Experimental-LAN-Host-Update.zip'
           Compress-Archive -Path "$out/*" -DestinationPath $zipname
           Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -390,15 +424,3 @@ jobs:
         run: |
           gh release upload r --clobber SFS-1.6-Experimental-LAN-Host-Update.zip
           if ($LASTEXITCODE -ne 0) { throw 'Release upload failed' }
-      - name: Store a direct-download copy in the same branch
-        shell: bash
-        run: |
-          set -euo pipefail
-          cp SFS-1.6-Experimental-LAN-Host-Update.zip multiplayer/updates/lan-host/
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f multiplayer/updates/lan-host/SFS-1.6-Experimental-LAN-Host-Update.zip
-          if ! git diff --cached --quiet; then
-            git commit -m '[multiplayer-setup-only] Store experimental LAN host update'
-            git push origin HEAD:refs/heads/arena/1ae5a14f-spaceflight-simulator-1-6-0-0
-          fi

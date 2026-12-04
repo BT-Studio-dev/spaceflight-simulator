@@ -19,3 +19,6 @@
 # Locally built SFS NEW WORLD LAN server.
 /multiplayer/neworld-lan/NewWorldLanServer.exe
 /multiplayer/neworld-lan/*.pdb
+
+# LAN server package built by CI
+SFS-NEW-WORLD-Experimental-LAN-Server.zip
