@@ -168,6 +168,11 @@ namespace NewWorldLanTest
 
         static NetClient Connect(int port, out int playerId)
         {
+            return Connect(port, out playerId, "CI Tester");
+        }
+
+        static NetClient Connect(int port, out int playerId, string name)
+        {
             var cfg = new NetPeerConfiguration(AppIdentifier);
             cfg.EnableMessageType(NetIncomingMessageType.UnconnectedData);
             cfg.EnableMessageType(NetIncomingMessageType.DebugMessage);
@@ -182,7 +187,7 @@ namespace NewWorldLanTest
             hail.Write(ProtocolVersion);
             hail.Write(ModVersion);
             hail.Write("1.6.00.16");
-            hail.Write("CI Tester");
+            hail.Write(name);
             hail.Write("");
             hail.Write(1f); hail.Write(0.5f); hail.Write(0.25f);
 
@@ -422,6 +427,27 @@ namespace NewWorldLanTest
                 if (Receive(client, PacketServerStats, 3000) == null)
                     Console.WriteLine("  note: no ServerStats tick seen by the runner (reported, not fatal)");
                 else Console.WriteLine("  ok   ServerStats tick received");
+
+                // --- two clients ---------------------------------------------------
+                // Broadcasts must reach every recipient. Lidgren throws when one
+                // outgoing message is handed to several SendMessage calls, which used
+                // to abort the tick and starve everyone after the first player.
+                int friendId;
+                NetClient friend = Connect(port, out friendId, "CI Friend");
+                try
+                {
+                    Stash.Clear();
+                    bool first = Receive(client, PacketServerStats, 5000) != null;
+                    bool second = Receive(friend, PacketServerStats, 5000) != null;
+                    Check(first, "stats tick reaches the first client with 2 connected");
+                    Check(second, "stats tick reaches the second client with 2 connected");
+                }
+                finally
+                {
+                    friend.Disconnect("test done");
+                    friend.WaitMessage(500);
+                    friend.Shutdown("bye");
+                }
 
                 // --- leave ---------------------------------------------------------
                 Stash.Clear();   // only packets from here on count for the leave check

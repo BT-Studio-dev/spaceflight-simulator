@@ -469,8 +469,8 @@ namespace NewWorldLan
                             lastStats = now;
                             Log.Debug("tick " + now.ToString("0.0", CultureInfo.InvariantCulture) +
                                       "s - " + players.Count + " player(s), " + rooms.Count + " room(s), " + rockets.Count + " rocket(s)");
-                            SendStats();
-                            SendWorldTimes();
+                            try { SendStats(); } catch (Exception e) { Log.Error("stats failed: " + e.Message); }
+                            try { SendWorldTimes(); } catch (Exception e) { Log.Error("world time failed: " + e.Message); }
                         }
                     }
                 }
@@ -1599,20 +1599,31 @@ namespace NewWorldLan
             lock (gate) { peer.SendMessage(msg, connection, method); }
         }
 
+        // Lidgren refuses to hand the same outgoing message to two separate
+        // SendMessage calls ("This message has already been sent!"), so a broadcast
+        // has to go out as one call with a recipient list.
+        void SendMany(NetOutgoingMessage msg, List<NetConnection> recipients, NetDeliveryMethod method)
+        {
+            if (recipients == null || recipients.Count == 0) return;
+            lock (gate)
+            {
+                if (recipients.Count == 1) peer.SendMessage(msg, recipients[0], method);
+                else peer.SendMessage(msg, recipients, method, 0);
+            }
+        }
+
         void BroadcastAll(NetOutgoingMessage msg, NetDeliveryMethod method)
         {
             // Iterate our own table: peer.Connections is owned by the network thread
-            // and may be modified while we are sending. Lock is re-entrant, so
-            // callers that already hold it are fine. Lidgren recycles an outgoing
-            // message once every send has completed, so one instance may be handed
-            // to several connections.
+            // and may be modified while we are sending.
             lock (gate)
             {
+                List<NetConnection> recipients = new List<NetConnection>();
                 foreach (PlayerRec p in players.Values)
                 {
-                    if (!Sendable(p.Connection)) continue;
-                    peer.SendMessage(msg, p.Connection, method);
+                    if (Sendable(p.Connection)) recipients.Add(p.Connection);
                 }
+                SendMany(msg, recipients, method);
             }
         }
 
@@ -1620,13 +1631,15 @@ namespace NewWorldLan
         {
             lock (gate)
             {
-            foreach (PlayerRec p in players.Values)
-            {
-                if (p.RoomId != roomId) continue;
-                if (p.Id == exceptPlayerId) continue;
-                if (!Sendable(p.Connection)) continue;
-                peer.SendMessage(msg, p.Connection, method);
-            }
+                List<NetConnection> recipients = new List<NetConnection>();
+                foreach (PlayerRec p in players.Values)
+                {
+                    if (p.RoomId != roomId) continue;
+                    if (p.Id == exceptPlayerId) continue;
+                    if (!Sendable(p.Connection)) continue;
+                    recipients.Add(p.Connection);
+                }
+                SendMany(msg, recipients, method);
             }
         }
 

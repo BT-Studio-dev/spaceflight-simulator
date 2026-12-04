@@ -65,6 +65,17 @@ try {
         $script:protocolOutput | ForEach-Object { Write-Host $_ }
         if ($script:protocolCode -ne 0) { throw ('protocol test failed with exit code ' + $script:protocolCode) }
         Write-Host 'PASS: protocol test.'
+
+        # A background tick that throws every second still lets the checks above
+        # pass while starving real clients, so fail loudly on any ERROR line.
+        if (Test-Path -LiteralPath $out) {
+            $errors = @(Get-Content -LiteralPath $out | Where-Object { $_ -match 'ERROR|tick failed|already been sent' })
+            if ($errors.Count -gt 0) {
+                $errors | Select-Object -First 4 | ForEach-Object { Write-Host ('::error::server log: ' + $_) }
+                throw ('server logged ' + $errors.Count + ' error line(s) during the protocol test')
+            }
+            Write-Host 'PASS: no error lines in the server log.'
+        }
     }
 }
 catch {
