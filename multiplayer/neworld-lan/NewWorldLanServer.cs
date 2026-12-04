@@ -275,6 +275,10 @@ namespace NewWorldLan
         public int RoomId = -1;
         public int ControlledRocket = -1;
         public bool Muted;
+        // A room request that arrived before the handshake finished; the tick thread
+        // performs the join once the connection is really up (see JoinRoom).
+        public int PendingRoomId = -1;
+        public string PendingCode = "";
     }
 
     internal sealed class RoomRec
@@ -407,6 +411,8 @@ namespace NewWorldLan
                             room.WorldTime += 0.05;   // 20 ticks per second
                         }
 
+                        FlushPendingJoins();
+
                         if (now - lastAuthority >= 0.2)
                         {
                             lastAuthority = now;
@@ -427,6 +433,24 @@ namespace NewWorldLan
 
         // Stopwatch keeps counting past the 24.9 day wrap of Environment.TickCount.
         static readonly Stopwatch Clock = Stopwatch.StartNew();
+
+        void FlushPendingJoins()
+        {
+            foreach (PlayerRec player in players.Values)
+            {
+                if (player.PendingRoomId < 0) continue;
+                if (player.Connection.Status != NetConnectionStatus.Connected) continue;
+
+                int roomId = player.PendingRoomId;
+                string code = player.PendingCode;
+                player.PendingRoomId = -1;
+                player.PendingCode = "";
+
+                RoomRec room;
+                if (rooms.TryGetValue(roomId, out room)) JoinRoomNow(player, room, code);
+                else SendRoomDenied(player, "That room no longer exists.");
+            }
+        }
 
         static double Now()
         {
@@ -783,6 +807,21 @@ namespace NewWorldLan
         }
 
         void JoinRoom(PlayerRec player, RoomRec room, string code)
+        {
+            // Lidgren swallows the first data packet on a connection it still sees as
+            // RespondedConnect, which lost the RoomJoined of a client that asked for a
+            // room the instant it was approved. Hold the join until the status is up.
+            if (player.Connection.Status != NetConnectionStatus.Connected)
+            {
+                player.PendingRoomId = room.Id;
+                player.PendingCode = code ?? "";
+                Log.Debug("holding room #" + room.Id + " for '" + player.Name + "' until the handshake completes");
+                return;
+            }
+            JoinRoomNow(player, room, code);
+        }
+
+        void JoinRoomNow(PlayerRec player, RoomRec room, string code)
         {
             if (player.RoomId == room.Id) return;
             if (player.RoomId >= 0) LeaveRoomInternal(player);
