@@ -135,8 +135,10 @@ jobs:
 
       - name: Commit the build log
         if: always()
+        continue-on-error: true
         run: |
           set -uo pipefail
+          set +e
           mkdir -p android
           {
             echo "# 64-bit hybrid build log"
@@ -155,4 +157,8 @@ jobs:
             exit 0
           fi
           git commit -m "android: refresh arm64 build log [apk-report]"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          for attempt in 1 2 3; do
+            git pull --rebase --quiet origin "$GITHUB_REF_NAME" || true
+            git push origin "HEAD:${GITHUB_REF_NAME}" && break
+            sleep $((attempt * 3))
+          done || true
