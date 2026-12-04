@@ -202,6 +202,22 @@ jobs:
           }
           Get-Item -LiteralPath $out | Format-List Name, Length
 
+      - name: Compile LanProtocolTest.exe
+        shell: pwsh
+        run: |
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          $dir = Join-Path $PWD 'multiplayer\neworld-lan'
+          $ref = Join-Path $dir 'Lidgren.Network.dll'
+          $src = Join-Path $PWD '.github\scripts\LanProtocolTest.cs'
+          $out = Join-Path $dir 'LanProtocolTest.exe'
+          $output = & $csc @('/nologo', '/target:exe', "/out:$out", "/r:$ref", $src) 2>&1
+          $code = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $output | ForEach-Object { if ("$_" -ne '') { Write-Host "::error::$_" } }
+            throw "LanProtocolTest compilation failed (csc exit $code)."
+          }
+
       - name: Start server and probe LAN discovery
         shell: pwsh
         run: ./.github/scripts/test-neworld-lan-server.ps1

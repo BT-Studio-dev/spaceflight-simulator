@@ -56,6 +56,14 @@ try {
     if (-not $bound) { throw ('nothing is listening on UDP ' + $gamePort) }
 
     Write-Host 'PASS: server compiled, started, bound both UDP ports and answered LAN discovery.'
+
+    $protocolTest = Join-Path $dir 'LanProtocolTest.exe'
+    if (Test-Path -LiteralPath $protocolTest) {
+        Write-Host '--- protocol test (join, room, chat, authority, stats) ---'
+        & $protocolTest $gamePort $discoveryPort | ForEach-Object { Write-Host $_ }
+        if ($LASTEXITCODE -ne 0) { throw ('protocol test failed with exit code ' + $LASTEXITCODE) }
+        Write-Host 'PASS: protocol test.'
+    }
 }
 catch {
     Write-Host ('::error::smoke test: ' + $_.Exception.Message)
