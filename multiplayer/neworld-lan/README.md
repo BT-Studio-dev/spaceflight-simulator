@@ -92,6 +92,23 @@ the source is newer, which is harmless).
   restarted (nothing is written to disk). Muted players keep playing but their
   chat is dropped.
 
+## How the world is kept in sync
+
+* **One simulator per ship.** The player currently flying a rocket owns its
+  physics; every other client follows a cut-down, unreliable snapshot stream. If
+  nobody is flying it, the player who built it simulates it. Authority is
+  re-sent every 200 ms (`UpdatePlayerAuthority`), so handing a ship over is fast.
+* **Snapshots vs. structure.** Rocket state, moves and part values travel
+  unreliable (dropped frames are replaced by the next one). Anything that
+  changes the ship — new parts destroyed, staging, engines, wheels, boosters,
+  parachutes, resources — travels reliable and ordered, so ships never end up
+  half-different on two machines.
+* **Stable ids.** Rocket ids are assigned once, per room. A client that re-sends
+  a creation while its first packet is still in flight gets the same id back
+  instead of a ghost copy.
+* The world clock is broadcast once per second per room; the client advances it
+  locally in between (`--updaterate` controls how often rockets are sampled).
+
 ## What the server window shows
 
 Every line is `time  LEVEL  message`, with the level coloured so a busy console

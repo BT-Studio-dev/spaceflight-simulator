@@ -329,6 +329,8 @@ namespace NewWorldLan
         public int RoomId;
         public int OwnerId;
         public byte[] CreatePayload;   // full CreateRocket payload with the assigned global id
+        public int CreatorId = -1;
+        public int LocalId = -1;
         public double LastUpdate;
     }
 
@@ -744,8 +746,10 @@ namespace NewWorldLan
                     break;
 
                 default:
-                    // Rocket state updates and part updates are pure relays.
-                    RelayExcept(player, (byte)type, im, NetDeliveryMethod.Unreliable);
+                    // Rocket state updates and part changes are pure relays. State
+                    // snapshots are high rate and may be dropped; anything that
+                    // changes the ship's structure must not be, or clients drift.
+                    RelayExcept(player, (byte)type, im, RelayMethod(type));
                     break;
             }
         }
@@ -1171,6 +1175,21 @@ namespace NewWorldLan
 
                 RocketRec known = null;
                 bool exists = globalId >= 0 && rockets.TryGetValue(globalId, out known) && known.RoomId == player.RoomId;
+                if (!exists && globalId < 0)
+                {
+                    // The same client may re-send a creation while its first one is in
+                    // flight; reuse the id we already handed out instead of spawning
+                    // a ghost copy of the ship.
+                    foreach (RocketRec candidate in rockets.Values)
+                    {
+                        if (candidate.RoomId != player.RoomId) continue;
+                        if (candidate.CreatorId != player.Id || candidate.LocalId != localId) continue;
+                        known = candidate;
+                        exists = true;
+                        globalId = candidate.Id;
+                        break;
+                    }
+                }
                 if (!exists)
                 {
                     globalId = nextRocketId++;
@@ -1179,6 +1198,8 @@ namespace NewWorldLan
                     known.Id = globalId;
                     known.RoomId = player.RoomId;
                     known.OwnerId = player.Id;
+                    known.CreatorId = player.Id;
+                    known.LocalId = localId;
                     rockets[globalId] = known;
                     Log.Info("'" + player.Name + "' built a rocket - id #" + globalId + " (local " + localId + ")");
                 }
@@ -1249,24 +1270,34 @@ namespace NewWorldLan
 
         void SendAuthorities()
         {
-            Dictionary<int, List<int>> owned = new Dictionary<int, List<int>>();
-            foreach (PlayerRec p in players.Values) owned[p.Id] = new List<int>();
+            // Exactly one client may simulate a rocket, otherwise two machines fight
+            // over the same ship and it stutters. The player flying it wins; when
+            // nobody controls it, the player who built it does.
+            Dictionary<int, int> controller = new Dictionary<int, int>();
+            foreach (PlayerRec p in players.Values)
+            {
+                if (p.RoomId < 0 || p.ControlledRocket < 0) continue;
+                controller[p.ControlledRocket] = p.Id;
+            }
+
+            Dictionary<int, List<int>> perPlayer = new Dictionary<int, List<int>>();
+            foreach (PlayerRec p in players.Values) perPlayer[p.Id] = new List<int>();
 
             foreach (RocketRec rocket in rockets.Values)
             {
+                int simOwner;
+                if (controller.ContainsKey(rocket.Id)) simOwner = controller[rocket.Id];
+                else if (rocket.OwnerId >= 0) simOwner = rocket.OwnerId;
+                else continue;
+
                 List<int> list;
-                if (rocket.OwnerId >= 0 && owned.TryGetValue(rocket.OwnerId, out list) && PlayerInRoom(rocket.OwnerId, rocket.RoomId))
-                    list.Add(rocket.Id);
+                if (perPlayer.TryGetValue(simOwner, out list) && PlayerInRoom(simOwner, rocket.RoomId)) list.Add(rocket.Id);
             }
 
             foreach (PlayerRec p in players.Values)
             {
                 if (p.RoomId < 0) continue;
-                List<int> ids = owned[p.Id];
-                // A player's controlled rocket always follows the player.
-                if (p.ControlledRocket >= 0 && !ids.Contains(p.ControlledRocket) && rockets.ContainsKey(p.ControlledRocket))
-                    ids.Add(p.ControlledRocket);
-
+                List<int> ids = perPlayer[p.Id];
                 NetOutgoingMessage msg = NewMessage(Proto.P.UpdatePlayerAuthority);
                 msg.Write(ids.Count);
                 foreach (int id in ids) msg.Write(id);
@@ -1462,6 +1493,19 @@ namespace NewWorldLan
                 NetOutgoingMessage msg = NewMessage(Proto.P.UpdateWorldTime);
                 msg.Write(room.WorldTime);
                 BroadcastRoom(room.Id, msg, NetDeliveryMethod.ReliableOrdered, -1);
+            }
+        }
+
+        static NetDeliveryMethod RelayMethod(byte type)
+        {
+            switch ((Proto.P)type)
+            {
+                case Proto.P.UpdateRocketPrimary:
+                case Proto.P.UpdateRocketSecondary:
+                case Proto.P.Move:
+                    return NetDeliveryMethod.Unreliable;
+                default:
+                    return NetDeliveryMethod.ReliableOrdered;
             }
         }
 
