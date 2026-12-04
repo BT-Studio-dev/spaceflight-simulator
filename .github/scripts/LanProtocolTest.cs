@@ -24,6 +24,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net;
 using System.Text;
+using System.Threading;
 using Lidgren.Network;
 
 namespace NewWorldLanTest
@@ -64,6 +65,7 @@ namespace NewWorldLanTest
             try
             {
                 CheckDiscovery(discoveryPort, port);
+                ReferenceHandshake();
                 CheckGameplay(port);
             }
             catch (Exception e)
@@ -74,6 +76,69 @@ namespace NewWorldLanTest
 
             Console.WriteLine(failures == 0 ? "PROTOCOL PASS" : ("PROTOCOL FAIL (" + failures + ")"));
             return failures == 0 ? 0 : 1;
+        }
+
+        // --------------------------------------------------- reference handshake
+
+        // Sanity check of the Lidgren approval path with the very same assembly the
+        // server uses. If this fails the problem is our Hail handling, not the
+        // SFS NEW WORLD protocol.
+        static void ReferenceHandshake()
+        {
+            Console.WriteLine("reference handshake");
+            int refPort = 19998;
+            var serverCfg = new NetPeerConfiguration(AppIdentifier);
+            serverCfg.Port = refPort;
+            serverCfg.EnableMessageType(NetIncomingMessageType.ConnectionApproval);
+            var refServer = new NetServer(serverCfg);
+            refServer.Start();
+
+            bool stop = false;
+            var pump = new Thread(delegate()
+            {
+                while (!stop)
+                {
+                    NetIncomingMessage m;
+                    while ((m = refServer.ReadMessage()) != null)
+                    {
+                        if (m.MessageType == NetIncomingMessageType.ConnectionApproval)
+                        {
+                            NetOutgoingMessage hail = refServer.CreateMessage();
+                            hail.Write("ref-hail");
+                            m.SenderConnection.Approve(hail);
+                        }
+                        refServer.Recycle(m);
+                    }
+                    Thread.Sleep(5);
+                }
+            });
+            pump.IsBackground = true;
+            pump.Start();
+
+            var clientCfg = new NetPeerConfiguration(AppIdentifier);
+            var c = new NetClient(clientCfg);
+            c.Start();
+            NetOutgoingMessage clientHail = c.CreateMessage();
+            clientHail.Write("client-hail");
+            c.Connect(new IPEndPoint(IPAddress.Loopback, refPort), clientHail);
+
+            try
+            {
+                WaitUntilConnected(c, 8000);
+                Check(c.ServerConnection != null && c.ServerConnection.RemoteHailMessage != null, "reference hail returned");
+                if (c.ServerConnection != null && c.ServerConnection.RemoteHailMessage != null)
+                    Check(c.ServerConnection.RemoteHailMessage.ReadString() == "ref-hail", "reference hail payload");
+            }
+            catch (Exception e)
+            {
+                Check(false, "reference handshake: " + e.Message);
+            }
+            finally
+            {
+                c.Shutdown("done");
+                stop = true;
+                refServer.Shutdown("done");
+            }
         }
 
         // ------------------------------------------------------------ discovery
