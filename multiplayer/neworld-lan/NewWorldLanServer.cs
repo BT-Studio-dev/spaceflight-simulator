@@ -571,6 +571,7 @@ namespace NewWorldLan
             }
 
             byte type = im.ReadByte();
+            Log.Debug("data type " + type + " from '" + player.Name + "' (" + im.LengthBytes + " bytes)");
             switch ((Proto.P)type)
             {
                 case Proto.P.RoomListRequest: OnRoomListRequest(player); break;

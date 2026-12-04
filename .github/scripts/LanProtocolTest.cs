@@ -240,7 +240,9 @@ namespace NewWorldLanTest
                 while ((im = client.ReadMessage()) != null)
                 {
                     if (im.MessageType != NetIncomingMessageType.Data) continue;
-                    if (im.ReadByte() == type) return im;
+                    byte got = im.ReadByte();
+                    Console.WriteLine("  recv type " + got + " (" + im.LengthBytes + " bytes)");
+                    if (got == type) return im;
                 }
                 client.WaitMessage(25);
             }
