@@ -148,6 +148,39 @@ arguments for the phone's model, Android SDK and ABI list plus a verdict, or pas
 APK path (`adb-check.cmd "%USERPROFILE%\Downloads\(...).apk"`) to also run
 `adb install -r` and translate the failure code.
 
+### Known issue: `SFS.Audio` NullReferenceException loop (slim build)
+
+Seen on the slim APK launched on Android 8.1 (Galaxy A2 Core), repeating every
+frame:
+
+```
+NullReferenceException: Object reference not set to an instance of an object.
+  at SFS.Audio.DBAZAYLMVMHMNZPI.ADDKMMLIKIL ()
+  at SFS.Audio.DBAZAYLMVMHMNZPI.GONOMFIGEC (System.Int32)
+  at SFS.Audio.DBAZAYLMVMHMNZPI.Update ()
+```
+
+The game still reaches the menu, but the audio manager never initialises, the
+exception fires ~60×/s and that alone costs frames on a 1 GB device. Working
+hypothesis: removing `assets/SignatureKiller/origin.apk` left the signature-killer
+patch without the payload it answers checks with, and whatever initialisation runs
+before the audio subsystem was left half-done (the same run also logged
+`The referenced script on this Behaviour (Game Object '--- UI ---') is missing!`).
+
+**A/B test that settles it** — keep the saves, then compare the two published files:
+
+```bat
+adb backup -f sfs.ab com.StefMorojna.SpaceflightSimulator
+adb uninstall com.StefMorojna.SpaceflightSimulator
+adb install -r "Spaceflight.Simulator_1.7.00.0_apks_kill.apk"     :: original, release r
+adb logcat -c && adb logcat -s Unity | findstr /i "NullReference"
+```
+
+* original is clean → the strip is the cause: use the original (352 MB installed) and
+  treat the slim build as storage-only, not as a replacement;
+* original shows the same loop → the defect is in the patched build itself and the
+  strip is innocent; nothing in this repository can fix it.
+
 ### Unity logs `Falling back to old /data storage` (Android 9 and older)
 
 ```
