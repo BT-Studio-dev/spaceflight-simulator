@@ -15,3 +15,8 @@
 # Local .NET multiplayer builds.
 /multiplayer/client-source/**/bin/
 /multiplayer/client-source/**/obj/
+
+# Local NEW WORLD LAN builds.
+/multiplayer/neworld-lan/NewWorldLanServer.exe
+/multiplayer/neworld-lan/LanProtocolTest.exe
+/multiplayer/neworld-lan/*.pdb

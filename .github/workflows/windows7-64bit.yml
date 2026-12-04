@@ -171,6 +171,57 @@ jobs:
           sha256sum /tmp/SFS-1.6.00.16-Experimental-Play-Update.zip
           gh release upload r /tmp/SFS-1.6.00.16-Experimental-Play-Update.zip
 
+  neworld-lan-server:
+    name: Build and smoke test SFS NEW WORLD LAN server
+    # Independent of the game release: compiles the experimental LAN server and
+    # checks that it binds UDP and answers the client's discovery broadcast.
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[neworld-lan-only]')
+    runs-on: windows-2022
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile NewWorldLanServer.exe (.NET Framework csc)
+        shell: pwsh
+        run: |
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          if (-not (Test-Path -LiteralPath $csc)) { throw "csc.exe not found at $csc" }
+          $dir = Join-Path $PWD 'multiplayer\neworld-lan'
+          $src = Join-Path $dir 'NewWorldLanServer.cs'
+          $ref = Join-Path $dir 'Lidgren.Network.dll'
+          $out = Join-Path $dir 'NewWorldLanServer.exe'
+          if (-not (Test-Path -LiteralPath $src)) { throw "missing source $src" }
+          if (-not (Test-Path -LiteralPath $ref)) { throw "missing reference $ref" }
+          $cscArgs = @('/nologo', '/target:exe', "/out:$out", "/r:$ref", $src)
+          $output = & $csc $cscArgs 2>&1
+          $code = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $output | ForEach-Object { if ("$_" -ne '') { Write-Host "::error::$_" } }
+            throw "NewWorldLanServer compilation failed (csc exit $code)."
+          }
+          Get-Item -LiteralPath $out | Format-List Name, Length
+
+      - name: Compile LanProtocolTest.exe
+        shell: pwsh
+        run: |
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          $dir = Join-Path $PWD 'multiplayer\neworld-lan'
+          $ref = Join-Path $dir 'Lidgren.Network.dll'
+          $src = Join-Path $PWD '.github\scripts\LanProtocolTest.cs'
+          $out = Join-Path $dir 'LanProtocolTest.exe'
+          $output = & $csc @('/nologo', '/target:exe', "/out:$out", "/r:$ref", $src) 2>&1
+          $code = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $output | ForEach-Object { if ("$_" -ne '') { Write-Host "::error::$_" } }
+            throw "LanProtocolTest compilation failed (csc exit $code)."
+          }
+
+      - name: Start server and probe LAN discovery
+        shell: pwsh
+        run: ./.github/scripts/test-neworld-lan-server.ps1
+
   combined-multiplayer:
     name: Build combined experimental multiplayer DLL
     # Keep a single workflow; this job runs only for an intentional combined update.
