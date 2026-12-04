@@ -1189,9 +1189,19 @@ namespace NewWorldLan
             SendTo(connection, msg, method);
         }
 
+        // A connection is usable as soon as we approved it: Lidgren keeps it in
+        // RespondedConnect until the peer confirms the handshake, and refusing to
+        // send during that window silently lost the first RoomJoined/PlayerList.
+        static bool Sendable(NetConnection connection)
+        {
+            if (connection == null) return false;
+            return connection.Status == NetConnectionStatus.Connected ||
+                   connection.Status == NetConnectionStatus.RespondedConnect;
+        }
+
         void SendTo(NetConnection connection, NetOutgoingMessage msg, NetDeliveryMethod method)
         {
-            if (connection == null || connection.Status != NetConnectionStatus.Connected) return;
+            if (!Sendable(connection)) return;
             peer.SendMessage(msg, connection, method);
         }
 
@@ -1206,7 +1216,7 @@ namespace NewWorldLan
             {
                 foreach (PlayerRec p in players.Values)
                 {
-                    if (p.Connection.Status != NetConnectionStatus.Connected) continue;
+                    if (!Sendable(p.Connection)) continue;
                     peer.SendMessage(msg, p.Connection, method);
                 }
             }
@@ -1218,7 +1228,7 @@ namespace NewWorldLan
             {
                 if (p.RoomId != roomId) continue;
                 if (p.Id == exceptPlayerId) continue;
-                if (p.Connection.Status != NetConnectionStatus.Connected) continue;
+                if (!Sendable(p.Connection)) continue;
                 peer.SendMessage(msg, p.Connection, method);
             }
         }

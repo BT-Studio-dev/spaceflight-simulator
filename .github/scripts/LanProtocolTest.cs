@@ -293,7 +293,6 @@ namespace NewWorldLanTest
             try
             {
                 // --- create a room -------------------------------------------------
-                Thread.Sleep(300);   // let the handshake settle like a human would
                 Send(client, PacketCreateRoom, "CI Room", false, 4);
                 NetIncomingMessage joined = Receive(client, PacketRoomJoined, 5000);
                 if (joined == null)
