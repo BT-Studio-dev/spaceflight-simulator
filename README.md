@@ -21,6 +21,8 @@ The `.apk` in the release is **not built by this repository** (there is no Andro
 
 Low-end phones: `minSdk 23` (**Android 6.0+**), and the installer needs the *uncompressed* footprint in free internal storage — on a 1 GB-RAM / low-storage phone follow the checklist in [`android/README.md`](android/README.md), and prefer `adb install -r` over copying the APK into internal storage.
 
+Before downloading for a phone, check it can run 32-bit ARM at all — one command, see [`android/DEVICE-CHECK.md`](android/DEVICE-CHECK.md).
+
 Headline facts: the published APK carries **only `armeabi-v7a` (32-bit)** native code, so 64-bit-only hardware (Pixel 7+, Snapdragon 8 Gen 2+ flagships) refuses it, and it is signed with a key that is not the Play Store one — uninstall the Store copy (after backing up `Android/media/com.StefMorojna.SpaceflightSimulator/files/Saving`) before installing. Multiplayer is desktop-only: the NEW WORLD mod is a Windows .NET DLL and the LAN server targets the Windows game.
 
 ---

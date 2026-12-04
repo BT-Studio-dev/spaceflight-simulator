@@ -51,6 +51,13 @@ python3 .github/scripts/apk_report.py --self-test
 Run it on a *new* APK and on the APK already installed on the phone to get a
 straight answer about "App not installed" instead of a guess.
 
+## First: is the phone even able to run 32-bit code?
+
+See **[`DEVICE-CHECK.md`](DEVICE-CHECK.md)** — one `getprop` (or CPU-Z) tells you
+whether the device is `arm64-v8a` only (this APK can never install there, and no
+repack can change that) or still carries `armeabi-v7a` (fine, and then the blocker
+is storage or the Android version, not the CPU).
+
 ## "App not installed" on a low-end / 1 GB RAM phone
 
 Work through this in order — each step is a real cause, not a guess:
