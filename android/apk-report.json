@@ -14,6 +14,15 @@
     "armeabi-v7a"
   ],
   "unity_il2cpp": true,
+  "uncompressed_bytes": 369380591,
+  "uncompressed_mb": 352.3,
+  "largest_entries": [
+    "assets/SignatureKiller/origin.apk (86.5 MB)",
+    "lib/armeabi-v7a/libil2cpp.so (46.4 MB)",
+    "lib/armeabi-v7a/libunity.so (14.7 MB)",
+    "assets/bin/Data/Managed/Metadata/global-metadata.dat (8.1 MB)",
+    "classes2.dex (7.7 MB)"
+  ],
   "v1_signers": [
     "META-INF/ANDROID.RSA"
   ],
@@ -26,6 +35,12 @@
   "minSdk": 23,
   "targetSdk": 36,
   "debuggable": null,
+  "features": [
+    "OpenGL ES 3.0",
+    "android.hardware.touchscreen (optional)",
+    "android.hardware.touchscreen.multitouch (optional)",
+    "android.hardware.touchscreen.multitouch.distinct (optional)"
+  ],
   "permissions": [
     "android.permission.ACCESS_ADSERVICES_AD_ID",
     "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
