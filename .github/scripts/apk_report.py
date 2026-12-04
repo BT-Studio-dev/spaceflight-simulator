@@ -452,6 +452,7 @@ def main(argv):
     text = render(report, notes)
     print(text)
     if args.json:
+        os.makedirs(os.path.dirname(os.path.abspath(args.json)), exist_ok=True)
         json.dump(report, open(args.json, "w"), indent=2)
     if args.out:
         os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
