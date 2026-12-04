@@ -79,6 +79,12 @@ catch {
     if (Test-Path -LiteralPath $err) {
         Get-Content -LiteralPath $err | Select-Object -Last 12 | ForEach-Object { Write-Host ('::error::stderr: ' + $_) }
     }
+    if ($env:GITHUB_STEP_SUMMARY) {
+        Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value '### SFS NEW WORLD LAN server log (tail)'
+        Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value '```'
+        if (Test-Path -LiteralPath $out) { Get-Content -LiteralPath $out | Select-Object -Last 150 | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY }
+        Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value '```'
+    }
     throw
 }
 finally {
