@@ -1,8 +1,8 @@
 {
   "file": "Spaceflight.Simulator_1.7.00.0_arm32-slim.apk",
   "size_bytes": 90762017,
-  "sha256": "3d0d17d062c864fecb301f96c7252ccac5116989ddac5194a3251632acc943df",
-  "md5": "10629c439283d5fb6f32076e6e1fe49e",
+  "sha256": "a1dad167f36043493d65eb2926a0b0bef4d72574141d98fcba874d44fe29fa9e",
+  "md5": "14e5a06d68c88bae2e2dbe5dd1f220d5",
   "entries": 1468,
   "dex_files": [
     "classes.dex",
@@ -14,21 +14,21 @@
     "armeabi-v7a"
   ],
   "unity_il2cpp": true,
-  "uncompressed_bytes": 278633480,
+  "uncompressed_bytes": 278633478,
   "uncompressed_mb": 265.7,
   "largest_entries": [
-    "lib/armeabi-v7a/libil2cpp.so (46.4 MB)",
-    "lib/armeabi-v7a/libunity.so (14.7 MB)",
-    "assets/bin/Data/Managed/Metadata/global-metadata.dat (8.1 MB)",
-    "classes2.dex (7.7 MB)",
-    "classes.dex (7.7 MB)"
+    "lib/armeabi-v7a/libil2cpp.so (46.4 MB unpacked)",
+    "lib/armeabi-v7a/libunity.so (14.7 MB unpacked)",
+    "assets/bin/Data/Managed/Metadata/global-metadata.dat (8.1 MB unpacked)",
+    "classes2.dex (7.7 MB unpacked)",
+    "classes.dex (7.7 MB unpacked)"
   ],
   "v1_signers": [
     "META-INF/SLIM.RSA"
   ],
   "v2_signing": true,
   "v3_signing": true,
-  "signer_cert_proxy_sha256": "ceba1d59194cc03ad809063d8fb03037c2e6f51117a9eb3a876ae0e70ee9772b",
+  "signer_cert_proxy_sha256": "53be320b4cffdd5e85b640fcedd2d149bb363fe0c509655c1a254b13c322a87b",
   "package": "com.StefMorojna.SpaceflightSimulator",
   "versionCode": 1139,
   "versionName": "1.7.00.0",
