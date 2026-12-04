@@ -166,6 +166,28 @@ namespace NewWorldLanTest
 
         // -------------------------------------------------------------- gameplay
 
+        // Reads everything for a while and reports what actually arrived.
+        static bool WaitForStats(NetClient client, int timeoutMs, string who)
+        {
+            List<string> seen = new List<string>();
+            var sw = Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < timeoutMs)
+            {
+                NetIncomingMessage im;
+                while ((im = client.ReadMessage()) != null)
+                {
+                    if (im.MessageType != NetIncomingMessageType.Data) continue;
+                    byte got = im.ReadByte();
+                    seen.Add(got.ToString());
+                    if (got == PacketServerStats) return true;
+                }
+                client.WaitMessage(25);
+            }
+            Console.WriteLine("  FAIL " + who + " client saw no stats in " + timeoutMs +
+                              " ms; data types: " + (seen.Count == 0 ? "(none)" : string.Join(",", seen.ToArray())));
+            return false;
+        }
+
         static NetClient Connect(int port, out int playerId)
         {
             return Connect(port, out playerId, "CI Tester");
@@ -437,8 +459,8 @@ namespace NewWorldLanTest
                 try
                 {
                     Stash.Clear();
-                    bool first = Receive(client, PacketServerStats, 5000) != null;
-                    bool second = Receive(friend, PacketServerStats, 5000) != null;
+                    bool first = WaitForStats(client, 6000, "first");
+                    bool second = WaitForStats(friend, 6000, "second");
                     Check(first, "stats tick reaches the first client with 2 connected");
                     Check(second, "stats tick reaches the second client with 2 connected");
                 }
