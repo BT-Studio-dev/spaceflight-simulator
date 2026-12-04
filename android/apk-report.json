@@ -1,0 +1,51 @@
+{
+  "file": "Spaceflight.Simulator_1.7.00.0_apks_kill.apk",
+  "size_bytes": 91065938,
+  "sha256": "75bf1d2dce4580bd2166b3095bef502644cec0a6d4a1524e7c288739f39f4444",
+  "md5": "8f0fa6fc9e5a4e2ab6d58502265e4992",
+  "entries": 1470,
+  "dex_files": [
+    "classes.dex",
+    "classes2.dex",
+    "classes3.dex",
+    "classes4.dex"
+  ],
+  "abis": [
+    "armeabi-v7a"
+  ],
+  "unity_il2cpp": true,
+  "v1_signers": [
+    "META-INF/ANDROID.RSA"
+  ],
+  "v2_signing": true,
+  "v3_signing": false,
+  "signer_cert_proxy_sha256": "bb2df52cd4198425e0559f73006bd520ce5f5a6e4b6f88e7090875504d808756",
+  "package": "com.StefMorojna.SpaceflightSimulator",
+  "versionCode": 1139,
+  "versionName": "1.7.00.0",
+  "minSdk": 23,
+  "targetSdk": 36,
+  "debuggable": null,
+  "permissions": [
+    "android.permission.ACCESS_ADSERVICES_AD_ID",
+    "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.INTERNET",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.USE_BIOMETRIC",
+    "android.permission.USE_FINGERPRINT",
+    "android.permission.WAKE_LOCK",
+    "com.StefMorojna.SpaceflightSimulator.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+    "com.StefMorojna.SpaceflightSimulator.permission.C2D_MESSAGE",
+    "com.android.vending.BILLING",
+    "com.google.android.c2dm.permission.RECEIVE",
+    "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE",
+    "com.google.android.gms.permission.AD_ID",
+    "com.google.android.providers.gsf.permission.READ_GSERVICES"
+  ],
+  "signing_schemes": [
+    "v1 (JAR)",
+    "v2"
+  ]
+}

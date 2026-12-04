@@ -1,0 +1,12 @@
+{
+  "package": "com.StefMorojna.SpaceflightSimulator",
+  "versionCode": 1139,
+  "versionName": "1.7.00.0",
+  "minSdk": 23,
+  "targetSdk": 36,
+  "sha256": "75bf1d2dce4580bd2166b3095bef502644cec0a6d4a1524e7c288739f39f4444",
+  "signer_cert_proxy_sha256": "bb2df52cd4198425e0559f73006bd520ce5f5a6e4b6f88e7090875504d808756",
+  "abis": [
+    "armeabi-v7a"
+  ]
+}
