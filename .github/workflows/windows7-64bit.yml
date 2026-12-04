@@ -239,6 +239,23 @@ jobs:
           unzip -tq "$zip"
           gh release upload r "$zip"
 
+  publish-neworld-moderation-zip:
+    name: Publish experimental NEW WORLD moderation ZIP
+    if: github.event_name == 'push' && github.ref == 'refs/heads/arena/1ae5a14f-spaceflight-simulator-1-6-0-0' && contains(github.event.head_commit.message, '[neworld-moderation-zip-only]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish new asset without replacing existing files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          zip='multiplayer/updates/neworld-lan/SFS-NEW-WORLD-LAN-Moderation-Beta.zip'
+          echo 'd715ec668dc3f09e5b0fc4842ad90c703c838a6f1f7807bf362eabdb5b5be2d1  '"$zip" | sha256sum -c -
+          unzip -tq "$zip"
+          gh release upload r "$zip"
+
   combined-multiplayer:
     name: Build combined experimental multiplayer DLL
     # Keep a single workflow; this job runs only for an intentional combined update.
