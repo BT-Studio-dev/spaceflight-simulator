@@ -109,6 +109,26 @@ the source is newer, which is harmless).
 * The world clock is broadcast once per second per room; the client advances it
   locally in between (`--updaterate` controls how often rockets are sampled).
 
+## If the client drops straight back to the hub
+
+The server prints what a player sent for 20 seconds after they enter a room, so
+the window usually tells you where it stopped:
+
+```
+17:05:28 JOIN  'lie_kq' (#0) entered #1 'LAN World'  1/8
+17:05:28 INFO  diag 'lie_kq' sent UpdatePlayerControl (9 bytes)
+17:05:29 INFO  diag 'lie_kq' sent CreateRocket (412 bytes)
+17:05:31 LEAVE 'lie_kq' (#0) disconnected - Left world
+```
+
+* `Left world` is the client returning to the main menu on its own, not a kick.
+  It usually means the client failed to build the world scene.
+* The client's own reasons are in the game log:
+  `%USERPROFILE%\AppData\LocalLow\Jundroo\Spaceflight Simulator\Player.log`
+  — look for lines starting with `Multiplayer:`.
+* No `diag` lines at all after `entered` means the client never got as far as
+  sending anything, so the failure is in its world setup.
+
 ## What the server window shows
 
 Every line is `time  LEVEL  message`, with the level coloured so a busy console

@@ -308,6 +308,7 @@ namespace NewWorldLan
         // A room request that arrived before the handshake finished; the tick thread
         // performs the join once the connection is really up (see JoinRoom).
         public int PendingRoomId = -1;
+        public double DiagUntil;          // log this player's packets for a while after a room join
         public string PendingCode = "";
     }
 
@@ -705,6 +706,8 @@ namespace NewWorldLan
 
             byte type = im.ReadByte();
             Log.Debug("data type " + type + " from '" + player.Name + "' (" + im.LengthBytes + " bytes)");
+            if (!cfg.Verbose && Now() < player.DiagUntil)
+                Log.Info("diag '" + player.Name + "' sent " + (Proto.P)type + " (" + im.LengthBytes + " bytes)");
             switch ((Proto.P)type)
             {
                 case Proto.P.RoomListRequest: OnRoomListRequest(player); break;
@@ -880,6 +883,7 @@ namespace NewWorldLan
             if (player.RoomId >= 0) LeaveRoomInternal(player);
 
             player.RoomId = room.Id;
+            player.DiagUntil = Now() + 20.0;
             room.Members.Add(player.Id);
 
             NetOutgoingMessage joined = NewMessage(Proto.P.RoomJoined);
