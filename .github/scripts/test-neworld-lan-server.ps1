@@ -70,12 +70,12 @@ try {
 catch {
     Write-Host ('::error::smoke test: ' + $_.Exception.Message)
     if ($script:protocolOutput) {
-        $script:protocolOutput | Where-Object { "$_" -match 'FAIL|exception|lidgren|recv' } | Select-Object -First 8 |
+        $script:protocolOutput | Where-Object { "$_" -match 'FAIL|exception' } | Select-Object -First 8 |
             ForEach-Object { Write-Host ('::error::' + $_) }
     }
     if (Test-Path -LiteralPath $out) {
         # Only the interesting lines: the annotation budget is ten per step.
-        Get-Content -LiteralPath $out | Where-Object { "$_" -match 'join request|JOIN|LEAVE|holding|entered|created room|refused|failed|error' } |
+        Get-Content -LiteralPath $out | Where-Object { "$_" -match 'join request|JOIN|LEAVE|CHAT|holding|entered|created room|refused|failed|error|data type' } |
             Select-Object -Last 8 | ForEach-Object { Write-Host ('::error::log: ' + $_) }
     }
     if (Test-Path -LiteralPath $err) {
