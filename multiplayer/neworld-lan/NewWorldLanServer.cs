@@ -308,7 +308,8 @@ namespace NewWorldLan
         // A room request that arrived before the handshake finished; the tick thread
         // performs the join once the connection is really up (see JoinRoom).
         public int PendingRoomId = -1;
-        public double DiagUntil;          // log this player's packets for a while after a room join
+        public double DiagUntil;
+        public double LastTimewarpAnswer;          // log this player's packets for a while after a room join
         public string PendingCode = "";
     }
 
@@ -1182,6 +1183,19 @@ namespace NewWorldLan
 
         // -------------------------------------------------------------- rockets
 
+        // Compares two CreateRocket payloads ignoring the volatile header: world time
+        // (0-7), local id (8-11), global id (12-15) and the launch flag (16).
+        static bool SameRocketBody(byte[] a, byte[] b)
+        {
+            if (a == null || b == null) return false;
+            if (a.Length != b.Length || a.Length <= 17) return false;
+            for (int i = 17; i < a.Length; i++)
+            {
+                if (a[i] != b[i]) return false;
+            }
+            return true;
+        }
+
         void OnCreateRocket(PlayerRec player, NetIncomingMessage im)
         {
             byte[] payload = ReadRest(im);
@@ -1216,6 +1230,26 @@ namespace NewWorldLan
                         known = candidate;
                         exists = true;
                         globalId = candidate.Id;
+                        break;
+                    }
+                }
+                if (!exists && globalId < 0)
+                {
+                    // Some launches report the same craft twice with a fresh local id
+                    // (preview, then launch). The rocket body - everything after the
+                    // time, local id, global id and launch flag - is identical, so hand
+                    // back the id we already gave instead of spawning a twin.
+                    foreach (RocketRec candidate in rockets.Values)
+                    {
+                        if (candidate.RoomId != player.RoomId) continue;
+                        if (candidate.CreatorId != player.Id) continue;
+                        if (Now() - candidate.LastUpdate > 5.0) continue;
+                        if (!SameRocketBody(candidate.CreatePayload, payload)) continue;
+                        known = candidate;
+                        exists = true;
+                        globalId = candidate.Id;
+                        Array.Copy(BitConverter.GetBytes(globalId), 0, payload, 12, 4);
+                        Log.Info("'" + player.Name + "' re-reported a rocket; reusing id #" + globalId);
                         break;
                     }
                 }
@@ -1287,14 +1321,21 @@ namespace NewWorldLan
             }
             catch { }
 
-            // Single-player-style timewarp is not simulated: deny politely.
+            // Time warp is not simulated, so every request is rejected. The client
+            // only dismisses its "Request Timewarp" window from OnTimewarpRejected,
+            // which it reaches when Active is true - answering Active=false left the
+            // window on screen, so several requests stacked up on top of each other.
+            if (Now() - player.LastTimewarpAnswer < 0.5) return;   // one answer per click burst
+            player.LastTimewarpAnswer = Now();
+
             NetOutgoingMessage status = NewMessage(Proto.P.TimewarpStatus);
             status.Write(voteId);
-            status.Write(false);
-            status.Write(0f);
-            status.Write(0.0);
-            status.Write(false);
+            status.Write(true);       // a vote exists...
+            status.Write(1f);         // ...at normal speed...
+            status.Write(0.0);        // ...which ends immediately
+            status.Write(false);      // ...and was rejected
             SendTo(player.Connection, status, NetDeliveryMethod.ReliableOrdered);
+            Log.Debug("rejected timewarp request from '" + player.Name + "' (vote " + voteId + ")");
         }
 
         void SendAuthorities()

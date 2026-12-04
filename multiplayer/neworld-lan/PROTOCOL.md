@@ -204,6 +204,12 @@ implemented in `NewWorldLanServer.cs`.
 | `AdminState` 39 | `bool IsAdmin`, `string Message` |
 | `Kicked` 34 | `bool Banned`, `bool RoomBan`, `string Reason` |
 
+`TimewarpStatus` = `int VoteId`, `bool Active`, `float SpeedMultiplier`,
+`double EndTime`, `bool WasApproved`. The client only closes its "Request
+Timewarp" window when `Active` is true and `WasApproved` is false, so a server
+that does not simulate time warp must answer with exactly that, never with
+`Active = false`.
+
 `AdminActionType`: `Kick = 0`, `Ban = 1`, `Mute = 2`, `Unmute = 3`. The server
 only accepts these from players whose name is listed in `admins=`, and answers a
 refusal with `AdminResult(false, ...)` instead of ignoring the request.
