@@ -90,6 +90,24 @@ start-up block echoes what it loaded:
 If `admins` says `none`, that line of the file was not read (typo in the key,
 spaces around `=`, or the server was not restarted).
 
+## Two players on a LAN / VPN: what actually causes lag
+
+* **`updaterate` is the biggest lever.** It is the rocket sample period the
+  server advertises, in milliseconds: `20` is 50 updates/s per ship, `50` is 20/s,
+  `100` is 10/s. The shipped `server.cfg` uses `50`. A 200-part ship at 20 ms
+  fills a Wi-Fi or Radmin link fast; the delay you then feel is queueing, not
+  distance. 1-3 ms ping on a real LAN is normal and never the problem.
+* **Fragmentation.** One ship update can split into many UDP packets. The server
+  now uses 512 KB send/receive buffers instead of Lidgren's 128 KB, so a launch
+  burst is not dropped and retransmitted.
+* **The join diagnostic is capped.** The console prints at most 30 packets per
+  join and never the high-rate state packets: writing a hundred lines a second to
+  a Windows 7 console stalls the receive thread, which *feels* like lag.
+* **One simulator per ship** (see above) - two clients simulating the same craft
+  was the other source of stutter.
+* Keep `verbose=false` while playing. `--verbose` logs every packet and is for
+  diagnosing, not for play.
+
 ## Rooms, owners and admins
 
 * **The first player in a room owns it.** Create a room and you own it; if the

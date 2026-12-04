@@ -309,6 +309,9 @@ namespace NewWorldLan
         // performs the join once the connection is really up (see JoinRoom).
         public int PendingRoomId = -1;
         public double DiagUntil;
+        public int DiagLines;
+        public int LastAuthoritySignature = int.MinValue;
+        public double LastAuthoritySent;
         public double LastTimewarpAnswer;          // log this player's packets for a while after a room join
         public string PendingCode = "";
     }
@@ -367,6 +370,10 @@ namespace NewWorldLan
             npc.Port = cfg.Port;
             npc.MaximumConnections = Math.Max(16, cfg.MaxPlayers + 8);
             npc.ConnectionTimeout = 15f;
+            // Rocket state bursts are big (a launch can fragment into dozens of
+            // packets); the 128 KB defaults fill up and start dropping.
+            npc.SendBufferSize = 512 * 1024;
+            npc.ReceiveBufferSize = 512 * 1024;
             npc.EnableMessageType(NetIncomingMessageType.ConnectionApproval);
             npc.EnableMessageType(NetIncomingMessageType.StatusChanged);
             npc.EnableMessageType(NetIncomingMessageType.UnconnectedData);
@@ -712,8 +719,17 @@ namespace NewWorldLan
 
             byte type = im.ReadByte();
             Log.Debug("data type " + type + " from '" + player.Name + "' (" + im.LengthBytes + " bytes)");
-            if (!cfg.Verbose && Now() < player.DiagUntil)
-                Log.Info("diag '" + player.Name + "' sent " + (Proto.P)type + " (" + im.LengthBytes + " bytes)");
+            // Console I/O is slow enough to stall the receive thread, so the join
+            // diagnostic stops early and ignores the high-rate state packets.
+            if (!cfg.Verbose && Now() < player.DiagUntil && player.DiagLines < 30)
+            {
+                if (type != (byte)Proto.P.UpdateRocketPrimary && type != (byte)Proto.P.UpdateRocketSecondary &&
+                    type != (byte)Proto.P.UpdatePart_MoveModule && type != (byte)Proto.P.UpdatePart_ResourceModule)
+                {
+                    player.DiagLines++;
+                    Log.Info("diag '" + player.Name + "' sent " + (Proto.P)type + " (" + im.LengthBytes + " bytes)");
+                }
+            }
             switch ((Proto.P)type)
             {
                 case Proto.P.RoomListRequest: OnRoomListRequest(player); break;
@@ -1364,12 +1380,23 @@ namespace NewWorldLan
                 if (perPlayer.TryGetValue(simOwner, out list) && PlayerInRoom(simOwner, rocket.RoomId)) list.Add(rocket.Id);
             }
 
+            double now = Now();
             foreach (PlayerRec p in players.Values)
             {
                 if (p.RoomId < 0) continue;
                 List<int> ids = perPlayer[p.Id];
+
+                int signature = 17;
+                foreach (int id in ids) signature = signature * 31 + id;
+                bool unchanged = signature == p.LastAuthoritySignature &&
+                                 now - p.LastAuthoritySent < 2.0;
+                if (unchanged) continue;
+                p.LastAuthoritySignature = signature;
+                p.LastAuthoritySent = now;
+
+                int count = ids.Count;
                 NetOutgoingMessage msg = NewMessage(Proto.P.UpdatePlayerAuthority);
-                msg.Write(ids.Count);
+                msg.Write(count);
                 foreach (int id in ids) msg.Write(id);
                 SendTo(p.Connection, msg, NetDeliveryMethod.ReliableOrdered);
             }
