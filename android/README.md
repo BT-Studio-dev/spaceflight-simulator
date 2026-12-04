@@ -86,6 +86,27 @@ whether the device is `arm64-v8a` only (this APK can never install there, and no
 repack can change that) or still carries `armeabi-v7a` (fine, and then the blocker
 is storage or the Android version, not the CPU).
 
+## Android 8.0 (API 26) specifically
+
+`minSdk 23`, so **Android 8.0 is supported** — the OS is not the blocker on that
+version. What *is* different on 8.0, and trips people up:
+
+1. **"Install unknown apps" is per-app since 8.0.** There is no global switch:
+   Settings → Apps → (your file manager / browser) → **Install unknown apps** →
+   Allow. Without it the APK opens and the Install button stays grey.
+2. **Play Protect** may show *"Unsafe app blocked"* for a re-signed/patched build.
+   Choose **Install anyway** (or Settings → Play Protect → turn off scanning for
+   the install). Expected for any modified APK; it is not a virus verdict.
+3. **Background limits.** 8.0 kills backgrounded apps aggressively — a long world
+   save that you tab away from can be dropped. Keep the game in the foreground
+   while saving.
+4. **OpenGL ES 3.0.** The manifest requires it and a 1 GB Android 8 phone is right
+   at the edge of that era (Mali-400 / Adreno 3xx are ES 2.0 only). Check with
+   CPU-Z → "OpenGL ES version": with 2.0 the APK installs but renders black or
+   crashes on launch.
+5. Storage: the original needs ~440 MB free while installing (352 MB unpacked),
+   the slim build ~370 MB (266 MB unpacked).
+
 ## "App not installed" on a low-end / 1 GB RAM phone
 
 Work through this in order — each step is a real cause, not a guess:
