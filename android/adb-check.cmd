@@ -16,17 +16,38 @@ setlocal enabledelayedexpansion
 echo === SFS install checker ===
 echo.
 
-where adb >nul 2>&1
-if errorlevel 1 (
-  echo [x] adb not found.
-  echo     Install it with:  winget install Google.PlatformTools
-  echo     Then close and reopen the command prompt.
+rem --- find adb: PATH first, then the usual extraction folders -----------------
+set "ADB="
+for /f "delims=" %%p in ('where adb 2^>nul') do if not defined ADB set "ADB=%%p"
+if not defined ADB for %%d in (
+  "%~dp0platform-tools\adb.exe"
+  "%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"
+  "%USERPROFILE%\platform-tools\adb.exe"
+  "%USERPROFILE%\Downloads\platform-tools\adb.exe"
+  "%USERPROFILE%\Downloads\platform-tools-latest-windows\platform-tools\adb.exe"
+  "C:\platform-tools\adb.exe"
+) do if not defined ADB if exist "%%~d" set "ADB=%%~d"
+
+if not defined ADB (
+  echo [x] adb not found. winget does not exist on Windows 7 or 8, so install
+  echo     platform-tools by hand:
+  echo.
+  echo       1. https://dl.google.com/android/repository/platform-tools-latest-windows.zip
+  echo       2. Extract the zip, then run this file again from the extracted folder,
+  echo          or put the platform-tools folder next to this .cmd file.
+  echo.
+  echo     Or by hand in cmd:
+  echo       cd /d "%USERPROFILE%\Downloads"
+  echo       tar -xf platform-tools-latest-windows.zip
+  echo       powershell -Command "Expand-Archive platform-tools-latest-windows.zip -Force"
+  echo       platform-tools\adb.exe devices
   exit /b 2
 )
+echo adb         : %ADB%
 
-adb start-server >nul 2>&1
+"%ADB%" start-server >nul 2>&1
 set "STATE="
-for /f "delims=" %%s in ('adb get-state 2^>nul') do set "STATE=%%s"
+for /f "delims=" %%s in ('"%ADB%" get-state 2^>nul') do set "STATE=%%s"
 if /i not "!STATE!"=="device" (
   echo [x] No authorised device.
   echo     - USB cable connected and "File transfer" mode chosen?
@@ -38,11 +59,11 @@ if /i not "!STATE!"=="device" (
 set "MODEL="
 set "SDK="
 set "ABIS="
-for /f "delims=" %%a in ('adb shell getprop ro.product.model 2^>nul') do set "MODEL=%%a"
-for /f "delims=" %%a in ('adb shell getprop ro.build.version.sdk 2^>nul') do set "SDK=%%a"
-for /f "delims=" %%a in ('adb shell getprop ro.product.cpu.abilist 2^>nul') do set "ABIS=%%a"
+for /f "delims=" %%a in ('"%ADB%" shell getprop ro.product.model 2^>nul') do set "MODEL=%%a"
+for /f "delims=" %%a in ('"%ADB%" shell getprop ro.build.version.sdk 2^>nul') do set "SDK=%%a"
+for /f "delims=" %%a in ('"%ADB%" shell getprop ro.product.cpu.abilist 2^>nul') do set "ABIS=%%a"
 if not defined ABIS (
-  for /f "delims=" %%a in ('adb shell getprop ro.product.cpu.abi 2^>nul') do set "ABIS=%%a"
+  for /f "delims=" %%a in ('"%ADB%" shell getprop ro.product.cpu.abi 2^>nul') do set "ABIS=%%a"
 )
 
 echo Model       : !MODEL!
@@ -68,7 +89,7 @@ if "%~1"=="" (
 
 echo Installing "%~1" ...
 echo (uninstall any existing copy first if this fails with UPDATE_INCOMPATIBLE)
-adb install -r "%~1"
+"%ADB%" install -r "%~1"
 if errorlevel 1 (
   echo.
   echo Install failed. The code above means:

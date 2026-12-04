@@ -109,6 +109,27 @@ run. The options are:
    same way (it accepts any base that has a 64-bit library, and an `x86`-only base
    would need the script's ABI rule relaxed).
 
+### Getting adb without winget (Windows 7 / 8 / 8.1, or a locked-down PC)
+
+`winget` only exists on Windows 10 1809+ with the App Installer — the classic
+"`'winget' is not recognized`" on Windows 7/8. Download platform-tools directly:
+
+```bat
+cd /d "%USERPROFILE%\Downloads"
+:: download https://dl.google.com/android/repository/platform-tools-latest-windows.zip first
+tar -xf platform-tools-latest-windows.zip
+:: no tar (Windows 7/8)? use PowerShell 5:
+:: powershell -Command "Expand-Archive platform-tools-latest-windows.zip -Force"
+platform-tools\adb.exe version
+platform-tools\adb.exe devices
+```
+
+Then either `cd platform-tools` before running `adb`, or add it to PATH once
+(`setx PATH "%PATH%;%USERPROFILE%\Downloads\platform-tools"`, then open a new
+prompt). `adb-check.cmd` looks in `%USERPROFILE%\Downloads\platform-tools`,
+`%USERPROFILE%\platform-tools`, `C:\platform-tools`, the Android SDK folder and
+next to itself, so extracting anywhere sensible is enough.
+
 On Windows, `android\adb-check.cmd` does all of this for you: run it with no
 arguments for the phone's model, Android SDK and ABI list plus a verdict, or pass an
 APK path (`adb-check.cmd "%USERPROFILE%\Downloads\(...).apk"`) to also run
