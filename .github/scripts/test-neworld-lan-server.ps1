@@ -60,13 +60,19 @@ try {
     $protocolTest = Join-Path $dir 'LanProtocolTest.exe'
     if (Test-Path -LiteralPath $protocolTest) {
         Write-Host '--- protocol test (join, room, chat, authority, stats) ---'
-        & $protocolTest $gamePort $discoveryPort | ForEach-Object { Write-Host $_ }
-        if ($LASTEXITCODE -ne 0) { throw ('protocol test failed with exit code ' + $LASTEXITCODE) }
+        $script:protocolOutput = & $protocolTest $gamePort $discoveryPort 2>&1
+        $script:protocolCode = $LASTEXITCODE
+        $script:protocolOutput | ForEach-Object { Write-Host $_ }
+        if ($script:protocolCode -ne 0) { throw ('protocol test failed with exit code ' + $script:protocolCode) }
         Write-Host 'PASS: protocol test.'
     }
 }
 catch {
     Write-Host ('::error::smoke test: ' + $_.Exception.Message)
+    if ($script:protocolOutput) {
+        $script:protocolOutput | Where-Object { "$_" -match 'FAIL|exception' } | Select-Object -First 8 |
+            ForEach-Object { Write-Host ('::error::' + $_) }
+    }
     if (Test-Path -LiteralPath $out) {
         Get-Content -LiteralPath $out | Select-Object -Last 12 | ForEach-Object { Write-Host ('::error::stdout: ' + $_) }
     }
