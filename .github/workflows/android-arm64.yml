@@ -36,8 +36,6 @@ env:
 jobs:
   arm64-apk:
     name: Combine arm64 base with the patched payload
-    # Never run this for the report-only commits.
-    if: "!contains(github.event.head_commit.message, '[apk-report]')"
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
