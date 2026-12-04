@@ -3,64 +3,71 @@
 # checks the JSON answer the SFS NEW WORLD client expects.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$dir = Join-Path $root 'multiplayer/neworld-lan'
+$dir = Join-Path $root 'multiplayer\neworld-lan'
 $exe = Join-Path $dir 'NewWorldLanServer.exe'
 if (-not (Test-Path -LiteralPath $exe)) { throw 'NewWorldLanServer.exe was not built.' }
 
 $gamePort = 19806
 $discoveryPort = 19807
+$serverName = 'CI_LAN'
 $out = Join-Path $env:RUNNER_TEMP 'nwlan-out.log'
 $err = Join-Path $env:RUNNER_TEMP 'nwlan-err.log'
 
-$proc = Start-Process -FilePath $exe -WorkingDirectory $dir -PassThru `
-    -RedirectStandardOutput $out -RedirectStandardError $err `
-    -ArgumentList @('--port', "$gamePort", '--discoveryport', "$discoveryPort", '--name', 'CI LAN', '--password', '')
+# No spaces anywhere: Start-Process re-joins the argument list without quoting.
+$argumentLine = '--port ' + $gamePort + ' --discoveryport ' + $discoveryPort +
+    ' --name ' + $serverName + ' --password= --motd ci_smoke_test --verbose'
+
+$proc = Start-Process -FilePath $exe -WorkingDirectory $dir -PassThru -RedirectStandardOutput $out -RedirectStandardError $err -ArgumentList $argumentLine
+$client = $null
 try {
-    # Wait for the discovery socket to answer.
     $client = New-Object System.Net.Sockets.UdpClient
     $client.Client.ReceiveTimeout = 500
     $client.EnableBroadcast = $true
     $magic = [Text.Encoding]::UTF8.GetBytes('MPSFS_DISCOVER_V1')
-    $endpoint = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Loopback, $discoveryPort)
+    $endpoint = New-Object System.Net.IPEndPoint ([System.Net.IPAddress]::Loopback), $discoveryPort
 
     $json = $null
-    for ($i = 0; $i -lt 20 -and -not $json; $i++) {
+    for ($i = 0; $i -lt 24 -and -not $json; $i++) {
         Start-Sleep -Milliseconds 250
         if ($proc.HasExited) { break }
         try {
             [void]$client.Send($magic, $magic.Length, $endpoint)
-            $remote = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
+            $remote = New-Object System.Net.IPEndPoint ([System.Net.IPAddress]::Any), 0
             $reply = $client.Receive([ref]$remote)
             $text = [Text.Encoding]::UTF8.GetString($reply).Trim()
             if ($text.StartsWith('{')) { $json = $text }
         } catch { }
     }
-    $client.Close()
 
-    if ($proc.HasExited) {
-        Write-Host '--- stdout ---'; if (Test-Path $out) { Get-Content $out }
-        Write-Host '--- stderr ---'; if (Test-Path $err) { Get-Content $err }
-        throw "Server exited early with code $($proc.ExitCode)."
-    }
-    if (-not $json) {
-        Write-Host '--- stdout ---'; if (Test-Path $out) { Get-Content $out }
-        throw 'No discovery reply on UDP ' + $discoveryPort + '.'
-    }
+    if ($proc.HasExited) { throw ('server exited early with code ' + $proc.ExitCode) }
+    if (-not $json) { throw ('no discovery reply on UDP ' + $discoveryPort) }
 
-    Write-Host ('Discovery reply: ' + $json)
+    Write-Host ('discovery reply: ' + $json)
     $data = $json | ConvertFrom-Json
-    if ($data.protocolVersion -ne 1) { throw 'protocolVersion must be 1.' }
-    if ($data.port -ne $gamePort) { throw "port must be $gamePort, got $($data.port)." }
-    if ($data.name -ne 'CI LAN') { throw "name mismatch: $($data.name)." }
-    if ($null -eq $data.maxPlayers) { throw 'maxPlayers missing.' }
-    if ($null -eq $data.version) { throw 'version missing.' }
+    if ($data.protocolVersion -ne 1) { throw ('protocolVersion must be 1, got ' + $data.protocolVersion) }
+    if ($data.port -ne $gamePort) { throw ('port must be ' + $gamePort + ', got ' + $data.port) }
+    if ($data.name -ne $serverName) { throw ('name must be ' + $serverName + ', got ' + $data.name) }
+    if ($null -eq $data.maxPlayers) { throw 'maxPlayers missing from discovery reply' }
+    if ($null -eq $data.maxRooms) { throw 'maxRooms missing from discovery reply' }
+    if ([string]::IsNullOrEmpty($data.version)) { throw 'version missing from discovery reply' }
+    if ($data.gameProtocol -ne 6) { throw ('gameProtocol must be 6, got ' + $data.gameProtocol) }
 
-    # The game socket must be bound as well.
     $bound = Get-NetUDPEndpoint -LocalPort $gamePort -ErrorAction SilentlyContinue
-    if (-not $bound) { throw "Nothing is listening on UDP $gamePort." }
+    if (-not $bound) { throw ('nothing is listening on UDP ' + $gamePort) }
 
-    Write-Host 'SFS NEW WORLD LAN server compiled, started, bound UDP and answered discovery.'
+    Write-Host 'PASS: server compiled, started, bound both UDP ports and answered LAN discovery.'
+}
+catch {
+    Write-Host ('::error::smoke test: ' + $_.Exception.Message)
+    if (Test-Path -LiteralPath $out) {
+        Get-Content -LiteralPath $out | Select-Object -Last 12 | ForEach-Object { Write-Host ('::error::stdout: ' + $_) }
+    }
+    if (Test-Path -LiteralPath $err) {
+        Get-Content -LiteralPath $err | Select-Object -Last 12 | ForEach-Object { Write-Host ('::error::stderr: ' + $_) }
+    }
+    throw
 }
 finally {
-    if (-not $proc.HasExited) { & taskkill.exe /PID $proc.Id /T /F 2>&1 | Out-Null }
+    if ($client) { $client.Close() }
+    if ($proc -and -not $proc.HasExited) { & taskkill.exe /PID $proc.Id /T /F 2>&1 | Out-Null }
 }

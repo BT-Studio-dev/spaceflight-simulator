@@ -141,7 +141,9 @@ namespace NewWorldLan
                 string a = args[i];
                 if (!a.StartsWith("--")) continue;
                 string key = a.Substring(2);
-                string value = "true";
+                // A bare switch (--verbose, --autoroomin) parses as "true"; an
+                // option with no value (--password) stays empty rather than "true".
+                string value = "";
                 int eq = key.IndexOf('=');
                 if (eq > 0) { value = key.Substring(eq + 1); key = key.Substring(0, eq); }
                 else if (i + 1 < args.Length && !args[i + 1].StartsWith("--")) { value = args[++i]; }
