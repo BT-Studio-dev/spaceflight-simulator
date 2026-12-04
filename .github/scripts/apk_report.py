@@ -230,6 +230,18 @@ def inspect(path: str):
         report["dex_files"] = sorted(n for n in names if n.endswith(".dex"))
         report["abis"] = abis(names)
         report["unity_il2cpp"] = any(n.endswith("libil2cpp.so") for n in names)
+        try:
+            infos = zf.infolist()
+            uncompressed = sum(i.file_size for i in infos)
+            report["uncompressed_bytes"] = uncompressed
+            report["uncompressed_mb"] = round(uncompressed / (1024.0 * 1024.0), 1)
+            biggest = sorted(infos, key=lambda i: i.file_size, reverse=True)[:5]
+            report["largest_entries"] = [
+                "%s (%.1f MB)" % (i.filename, i.file_size / (1024.0 * 1024.0))
+                for i in biggest if i.file_size > 0
+            ]
+        except Exception as exc:
+            print("warning: could not size the archive (%s)" % exc, file=sys.stderr)
         v1, v2, v3 = signing_report(data, names)
         report["v1_signers"] = v1
         report["v2_signing"] = v2
@@ -253,6 +265,21 @@ def inspect(path: str):
     report["minSdk"] = uses_sdk.get("minSdkVersion")
     report["targetSdk"] = uses_sdk.get("targetSdkVersion")
     report["debuggable"] = application.get("debuggable")
+    features = []
+    for name, attrs in elements:
+        if name == "uses-feature":
+            feats = attrs.get("name") or ""
+            gl = attrs.get("glEsVersion")
+            required = attrs.get("required")
+            required = True if required is None else bool(required)
+            if gl is not None:
+                try:
+                    glv = int(str(gl), 0)
+                    feats = "OpenGL ES %d.%d" % ((glv >> 16) & 0xFFFF, (glv >> 8) & 0xFF)
+                except Exception:
+                    feats = "OpenGL ES %s" % gl
+            features.append((feats, required))
+    report["features"] = ["%s%s" % (f, "" if req else " (optional)") for f, req in features if f]
     report["permissions"] = sorted(
         a.get("name") for n, a in elements if n == "uses-permission" and a.get("name")
     )
@@ -267,6 +294,18 @@ def inspect(path: str):
     return report
 
 
+ANDROID_NAMES = {21: "5.0", 22: "5.1", 23: "6.0", 24: "7.0", 25: "7.1", 26: "8.0",
+                 27: "8.1", 28: "9", 29: "10", 30: "11", 31: "12", 32: "12L", 33: "13",
+                 34: "14", 35: "15", 36: "16"}
+
+
+def android_name(sdk):
+    try:
+        return ANDROID_NAMES.get(int(sdk), "API %s" % sdk)
+    except Exception:
+        return str(sdk)
+
+
 def verdict(report, baseline=None, expect_prefix=None):
     lines = []
     pkg = report.get("package") or "(unreadable)"
@@ -276,8 +315,22 @@ def verdict(report, baseline=None, expect_prefix=None):
     lines.append("**versionCode:** `%s` / versionName `%s` — an update must carry a "
                  "versionCode higher than the installed one." % (vc, report.get("versionName")))
     if report.get("minSdk") is not None:
-        lines.append("**minSdk %s / targetSdk %s** — the phone must run Android %s or newer."
-                     % (report["minSdk"], report.get("targetSdk"), report["minSdk"]))
+        lines.append("**Android:** minSdk `%s` (Android %s or newer required), targetSdk `%s`. "
+                     "An older phone — Android 5.x and below — cannot install this at all."
+                     % (report["minSdk"], android_name(report["minSdk"]), report.get("targetSdk")))
+    if report.get("uncompressed_mb"):
+        apk_mb = report["size_bytes"] / (1024.0 * 1024.0)
+        lines.append("**Install footprint:** %.0f MB uncompressed (the download is %.0f MB). "
+                     "The installer writes that onto internal storage, so a phone with ~1 GB "
+                     "free (or with the APK itself sitting in internal storage) fails with "
+                     "\"App not installed\" / \"Insufficient storage\". Free roughly "
+                     "%.0f MB + 100 MB for saves, or run `adb install -r game.apk` from a PC, "
+                     "which streams the file instead of copying it twice."
+                     % (report["uncompressed_mb"], apk_mb, report["uncompressed_mb"] * 2.0))
+    if report.get("features"):
+        lines.append("**Declared hardware features:** %s. A phone that lacks one of these is "
+                     "refused by the installer or hidden in the Play Store."
+                     % ", ".join(report["features"]))
     if report.get("signing_schemes"):
         lines.append("**Signing:** %s. Replacing an installed app requires the *same* signing "
                      "certificate; a modified build is signed with a different key than the "
@@ -351,6 +404,9 @@ def render(report, notes):
         ("minSdk", "minSdk"),
         ("targetSdk", "targetSdk"),
         ("size_bytes", "size (bytes)"),
+        ("uncompressed_mb", "install footprint (MB uncompressed)"),
+        ("largest_entries", "largest files"),
+        ("features", "declared hardware features"),
         ("entries", "zip entries"),
         ("abis", "native ABIs"),
         ("dex_files", "dex files"),
@@ -379,7 +435,7 @@ def self_test(tmpdir: str) -> int:
     """Build a tiny synthetic APK with a binary manifest and parse it back."""
     strings = ["versionCode", "versionName", "minSdkVersion", "targetSdkVersion",
                "manifest", "uses-sdk", "application", "package", "com.example.app",
-               "1.2.3", "arm64-v8a"]
+               "1.2.3", "arm64-v8a", "uses-feature", "glEsVersion", "name"]
 
     # UTF-8 string pool: header(28) + offsets + data
     data = bytearray()
@@ -414,7 +470,9 @@ def self_test(tmpdir: str) -> int:
     manifest = start_element(4, [(7, TYPE_STRING, 8), (0, TYPE_INT_DEC, 42), (1, TYPE_STRING, 9)], 0)
     uses_sdk = start_element(5, [(2, TYPE_INT_DEC, 24), (3, TYPE_INT_DEC, 34)], 0)
     app = start_element(6, [], 0)
-    body = bytes(pool) + manifest + uses_sdk + app
+    # <uses-feature glEsVersion="0x00030000" name="android.hardware.opengles.aep"/>
+    feature = start_element(11, [(12, TYPE_INT_HEX, 0x00030000), (13, TYPE_STRING, 13)], 0)
+    body = bytes(pool) + manifest + uses_sdk + app + feature
     axml = struct.pack("<HHI", RES_XML, 8, 8 + len(body)) + body
 
     path = os.path.join(tmpdir, "self-test.apk")
@@ -426,7 +484,9 @@ def self_test(tmpdir: str) -> int:
     rep = inspect(path)
     expect = {"package": "com.example.app", "versionCode": 42, "versionName": "1.2.3",
               "minSdk": 24, "targetSdk": 34, "abis": ["arm64-v8a"],
-              "dex_files": ["classes.dex"], "v1_signers": ["META-INF/CERT.RSA"]}
+              "dex_files": ["classes.dex"], "v1_signers": ["META-INF/CERT.RSA"],
+              "features": ["OpenGL ES 3.0"],
+              "uncompressed_bytes": len(b"dex\n035\x00") + len(b"\x7fELF") + len(b"fake-cert") + len(axml)}
     bad = {k: (rep.get(k), v) for k, v in expect.items() if rep.get(k) != v}
     if bad:
         print("SELF-TEST FAILED: %s" % json.dumps(bad, default=str), file=sys.stderr)

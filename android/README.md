@@ -28,6 +28,32 @@ python3 .github/scripts/apk_report.py --self-test
 Run it on a *new* APK and on the APK already installed on the phone to get a
 straight answer about "App not installed" instead of a guess.
 
+## "App not installed" on a low-end / 1 GB RAM phone
+
+Work through this in order — each step is a real cause, not a guess:
+
+1. **Android version.** `minSdk 23` means **Android 6.0 Marshmallow or newer**. A
+   1 GB phone still on Android 5.0/5.1 is refused outright; no APK edit changes
+   that (it would need the app rebuilt against an older SDK).
+2. **Free internal storage.** The APK is 86.8 MB but expands to roughly the
+   footprint in `APK-REPORT.md` (install footprint). The installer needs that much
+   *free* space while it unpacks, and the file manager usually copies the APK into
+   internal storage first — so budget about **2× that number**. On a 1 GB-storage
+   phone, move photos/music to the SD card, or install from a PC with
+   `adb install -r Spaceflight.Simulator_1.7.00.0_apks_kill.apk`, which streams the
+   file and skips the second copy.
+3. **Uninstall the old copy first.** The Store build and this build have different
+   signing keys, so an upgrade-in-place always fails. Back up
+   `Android/media/com.StefMorojna.SpaceflightSimulator/files/Saving` first.
+4. **Play Store "not compatible".** The Store copy is a different, 64-bit binary.
+   This APK bypasses the Store entirely — install it with a file manager
+   ("Install unknown apps" permission for that app) or `adb`. Do not expect the
+   Store to offer an update for it.
+5. **It installs but gets killed while playing.** On 1 GB of RAM Android will
+   reclaim the app under memory pressure; that is RAM, not the APK. Close
+   background apps, keep part counts and quality low, and expect long saves to be
+   slow — the game itself wants comfortably more than 1 GB.
+
 ## Facts about the currently published build
 
 | | |
