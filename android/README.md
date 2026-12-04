@@ -86,6 +86,21 @@ whether the device is `arm64-v8a` only (this APK can never install there, and no
 repack can change that) or still carries `armeabi-v7a` (fine, and then the blocker
 is storage or the Android version, not the CPU).
 
+## Reading the numbers on a 1 GB phone (CPU 100%, RAM 700 MB, battery 20%)
+
+Those three readings together describe a device running the game *at* its ceiling,
+not an APK that was packed wrong:
+
+| Reading | What it means | What actually helps |
+| :--- | :--- | :--- |
+| **CPU 100%** | Unity's main loop plus physics saturates its thread. On 4 cores many monitors show ~25% of the *total* while one core is pegged; a monitor showing 100% of total means every core is busy and the governor is at its limit. | fewer parts, lower render quality, no other mods/packs; a faster phone. Not a repack, not a cache wipe. |
+| **RAM ~700 MB of 1 GB** | the low-memory killer starts evicting other apps around 75-85% and will kill the game on a big world. Unity memory is mostly *native*, so `largeHeap` would not raise this ceiling. | smallest possible world, close everything else, save often; the slim APK saves storage, not RAM. |
+| **Battery 20%** | below roughly 20-30% Android enters power saving and/or the SoC throttles on heat, so the CPU cannot sustain 100% — frame time doubles exactly when the game is loaded. | charge above ~50%, disable battery saver, play cool (no case, not on a bed). |
+
+Practical order on that device: charge first, then drop quality and part count, then
+keep the world small. If it still gets killed, the limit is 1 GB of RAM — no build
+in this release changes that, and the desktop/Windows build is the alternative.
+
 ## Android 8.0 (API 26) specifically
 
 `minSdk 23`, so **Android 8.0 is supported** — the OS is not the blocker on that
