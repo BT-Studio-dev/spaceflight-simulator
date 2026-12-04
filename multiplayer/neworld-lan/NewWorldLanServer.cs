@@ -911,22 +911,26 @@ namespace NewWorldLan
                 Log.Info("'" + player.Name + "' now owns room #" + room.Id + " '" + room.Name + "'");
             }
 
-            NetOutgoingMessage owner = NewMessage(Proto.P.RoomOwner);
-            owner.Write(room.Id);
-            owner.Write(room.OwnerId);
-            owner.Write(room.OwnerId >= 0 ? NameOf(room.OwnerId) : "");
-            BroadcastRoom(room.Id, owner, NetDeliveryMethod.ReliableOrdered, -1);
+            int ownerId = room.OwnerId;
+            string ownerName = ownerId >= 0 ? NameOf(ownerId) : "";
+            SendToRoom(room.Id, -1, Proto.P.RoomOwner, NetDeliveryMethod.ReliableOrdered, delegate(NetOutgoingMessage m)
+            {
+                m.Write(room.Id);
+                m.Write(ownerId);
+                m.Write(ownerName);
+            });
 
             SendPlayerList(player);
 
-            NetOutgoingMessage connected = NewMessage(Proto.P.PlayerConnected);
-            connected.Write(player.Id);
-            connected.Write(player.Name);
-            connected.Write(player.R);
-            connected.Write(player.G);
-            connected.Write(player.B);
-            connected.Write(true);
-            BroadcastRoom(room.Id, connected, NetDeliveryMethod.ReliableOrdered, player.Id);
+            SendToRoom(room.Id, player.Id, Proto.P.PlayerConnected, NetDeliveryMethod.ReliableOrdered, delegate(NetOutgoingMessage m)
+            {
+                m.Write(player.Id);
+                m.Write(player.Name);
+                m.Write(player.R);
+                m.Write(player.G);
+                m.Write(player.B);
+                m.Write(true);
+            });
 
             // Existing rockets are replayed so the newcomer sees the current world.
             foreach (RocketRec rocket in rockets.Values)
@@ -956,9 +960,9 @@ namespace NewWorldLan
             room.Members.Remove(player.Id);
             player.RoomId = -1;
 
-            NetOutgoingMessage left = NewMessage(Proto.P.PlayerDisconnected);
-            left.Write(player.Id);
-            BroadcastRoom(room.Id, left, NetDeliveryMethod.ReliableOrdered, player.Id);
+            int leftId = player.Id;
+            SendToRoom(room.Id, leftId, Proto.P.PlayerDisconnected, NetDeliveryMethod.ReliableOrdered,
+                delegate(NetOutgoingMessage m) { m.Write(leftId); });
 
             if (room.Members.Count == 0)
             {
@@ -972,11 +976,14 @@ namespace NewWorldLan
             else if (room.OwnerId == player.Id)
             {
                 room.OwnerId = room.Members[0];
-                NetOutgoingMessage owner = NewMessage(Proto.P.RoomOwner);
-                owner.Write(room.Id);
-                owner.Write(room.OwnerId);
-                owner.Write(NameOf(room.OwnerId));
-                BroadcastRoom(room.Id, owner, NetDeliveryMethod.ReliableOrdered, -1);
+                int newOwner = room.OwnerId;
+                string newOwnerName = NameOf(newOwner);
+                SendToRoom(room.Id, -1, Proto.P.RoomOwner, NetDeliveryMethod.ReliableOrdered, delegate(NetOutgoingMessage m)
+                {
+                    m.Write(room.Id);
+                    m.Write(newOwner);
+                    m.Write(newOwnerName);
+                });
             }
         }
 
@@ -991,18 +998,19 @@ namespace NewWorldLan
         void BroadcastRoomList()
         {
             Log.Debug("room list: " + rooms.Count + " room(s) to " + players.Count + " player(s)");
-            NetOutgoingMessage msg = NewMessage(Proto.P.RoomList);
-            msg.Write(rooms.Count);
-            foreach (RoomRec room in rooms.Values)
+            SendToAll(Proto.P.RoomList, NetDeliveryMethod.ReliableOrdered, delegate(NetOutgoingMessage msg)
             {
-                msg.Write(room.Id);
-                msg.Write(room.Name);
-                msg.Write(room.Members.Count);
-                msg.Write(room.MaxPlayers);
-                msg.Write(room.IsPrivate);
-                msg.Write(room.Code.Length > 0);
-            }
-            BroadcastAll(msg, NetDeliveryMethod.ReliableOrdered);
+                msg.Write(rooms.Count);
+                foreach (RoomRec room in rooms.Values)
+                {
+                    msg.Write(room.Id);
+                    msg.Write(room.Name);
+                    msg.Write(room.Members.Count);
+                    msg.Write(room.MaxPlayers);
+                    msg.Write(room.IsPrivate);
+                    msg.Write(room.Code.Length > 0);
+                }
+            });
         }
 
         // ------------------------------------------------------------- players
@@ -1057,7 +1065,9 @@ namespace NewWorldLan
                     foreach (RoomRec room in rooms.Values) SendPlayerListToRoom(room.Id);
                     Log.Debug("player left room #" + roomId);
                 }
-                BroadcastAll(PlayerDisconnectedPacket(player.Id), NetDeliveryMethod.ReliableOrdered);
+                int goneId = player.Id;
+                SendToAll(Proto.P.PlayerDisconnected, NetDeliveryMethod.ReliableOrdered,
+                    delegate(NetOutgoingMessage m) { m.Write(goneId); });
                 BroadcastRoomList();
 
                 // Rockets owned by a player who left stay in the world but are handed to others.
@@ -1065,31 +1075,25 @@ namespace NewWorldLan
             }
         }
 
-        NetOutgoingMessage PlayerDisconnectedPacket(int id)
-        {
-            NetOutgoingMessage msg = NewMessage(Proto.P.PlayerDisconnected);
-            msg.Write(id);
-            return msg;
-        }
-
         void SendPlayerListToRoom(int roomId)
         {
             List<PlayerRec> members = RoomPlayers(roomId);
             if (members.Count == 0) return;
-            NetOutgoingMessage msg = NewMessage(Proto.P.PlayerList);
-            msg.Write(members.Count);
-            foreach (PlayerRec p in members)
+            SendToRoom(roomId, -1, Proto.P.PlayerList, NetDeliveryMethod.ReliableOrdered, delegate(NetOutgoingMessage msg)
             {
-                msg.Write(p.Id);
-                msg.Write(p.Name);
-                msg.Write(p.R);
-                msg.Write(p.G);
-                msg.Write(p.B);
-                msg.Write(p.ControlledRocket);
-                msg.Write(p.IsAdmin);
-                msg.Write(p.Muted);
-            }
-            BroadcastRoom(roomId, msg, NetDeliveryMethod.ReliableOrdered, -1);
+                msg.Write(members.Count);
+                foreach (PlayerRec p in members)
+                {
+                    msg.Write(p.Id);
+                    msg.Write(p.Name);
+                    msg.Write(p.R);
+                    msg.Write(p.G);
+                    msg.Write(p.B);
+                    msg.Write(p.ControlledRocket);
+                    msg.Write(p.IsAdmin);
+                    msg.Write(p.Muted);
+                }
+            });
         }
 
         // ---------------------------------------------------------------- chat
@@ -1114,10 +1118,12 @@ namespace NewWorldLan
 
             Log.Chat(player.Name, message);
 
-            NetOutgoingMessage outMsg = NewMessage(Proto.P.SendChatMessage);
-            outMsg.Write(player.Id);            // server-authoritative sender id
-            outMsg.Write(message);
-            lock (gate) { BroadcastAll(outMsg, NetDeliveryMethod.ReliableOrdered); }
+            int senderId = player.Id;               // server-authoritative sender id
+            SendToAll(Proto.P.SendChatMessage, NetDeliveryMethod.ReliableOrdered, delegate(NetOutgoingMessage m)
+            {
+                m.Write(senderId);
+                m.Write(message);
+            });
         }
 
         // ------------------------------------------------------------- players
@@ -1141,10 +1147,12 @@ namespace NewWorldLan
                 }
                 player.ControlledRocket = rocketId;
 
-                NetOutgoingMessage msg = NewMessage(Proto.P.UpdatePlayerControl);
-                msg.Write(player.Id);
-                msg.Write(rocketId);
-                BroadcastAll(msg, NetDeliveryMethod.ReliableOrdered);
+                int controlledId = player.Id;
+                SendToAll(Proto.P.UpdatePlayerControl, NetDeliveryMethod.ReliableOrdered, delegate(NetOutgoingMessage m)
+                {
+                    m.Write(controlledId);
+                    m.Write(rocketId);
+                });
                 SendAuthorities();
             }
         }
@@ -1162,10 +1170,13 @@ namespace NewWorldLan
             lock (gate)
             {
                 player.R = r; player.G = g; player.B = b;
-                NetOutgoingMessage msg = NewMessage(Proto.P.UpdatePlayerColor);
-                msg.Write(player.Id);
-                msg.Write(player.R); msg.Write(player.G); msg.Write(player.B);
-                BroadcastAll(msg, NetDeliveryMethod.ReliableOrdered);
+                int colorId = player.Id;
+                float cr = player.R, cg = player.G, cb = player.B;
+                SendToAll(Proto.P.UpdatePlayerColor, NetDeliveryMethod.ReliableOrdered, delegate(NetOutgoingMessage m)
+                {
+                    m.Write(colorId);
+                    m.Write(cr); m.Write(cg); m.Write(cb);
+                });
             }
         }
 
@@ -1225,7 +1236,7 @@ namespace NewWorldLan
                 known.LastUpdate = Now();
 
                 // The client expects the echo: it maps its local id onto the assigned global id.
-                BroadcastRoom(player.RoomId, PacketFromBytes(Proto.P.CreateRocket, payload), NetDeliveryMethod.ReliableOrdered, -1);
+                SendBytesToRoom(player.RoomId, -1, (byte)Proto.P.CreateRocket, payload, NetDeliveryMethod.ReliableOrdered);
             }
         }
 
@@ -1243,7 +1254,7 @@ namespace NewWorldLan
                     rockets.Remove(rocketId);
                     Log.Debug("rocket #" + rocketId + " destroyed by '" + player.Name + "'.");
                 }
-                BroadcastRoom(player.RoomId, PacketFromBytes(Proto.P.DestroyRocket, payload), NetDeliveryMethod.ReliableOrdered, player.Id);
+                SendBytesToRoom(player.RoomId, player.Id, (byte)Proto.P.DestroyRocket, payload, NetDeliveryMethod.ReliableOrdered);
             }
         }
 
@@ -1364,11 +1375,15 @@ namespace NewWorldLan
                 if (room.OwnerId >= 0) return;
 
                 room.OwnerId = player.Id;
-                NetOutgoingMessage owner = NewMessage(Proto.P.RoomOwner);
-                owner.Write(room.Id);
-                owner.Write(room.OwnerId);
-                owner.Write(player.Name);
-                BroadcastAll(owner, NetDeliveryMethod.ReliableOrdered);
+                int claimedRoom = room.Id;
+                int claimedBy = player.Id;
+                string claimerName = player.Name;
+                SendToAll(Proto.P.RoomOwner, NetDeliveryMethod.ReliableOrdered, delegate(NetOutgoingMessage m)
+                {
+                    m.Write(claimedRoom);
+                    m.Write(claimedBy);
+                    m.Write(claimerName);
+                });
                 Log.Info("'" + player.Name + "' now owns room #" + room.Id + " '" + room.Name + "'");
             }
         }
@@ -1506,23 +1521,27 @@ namespace NewWorldLan
             float tickMs = 0f;
             double uptime = (DateTime.UtcNow - started).TotalSeconds;
 
-            NetOutgoingMessage msg = NewMessage(Proto.P.ServerStats);
-            msg.Write(players.Count);
-            msg.Write(cfg.MaxPlayers);
-            msg.Write(roomCount);
-            msg.Write(vehicleCount);
-            msg.Write(tickMs);
-            msg.Write(uptime);
-            BroadcastAll(msg, NetDeliveryMethod.ReliableOrdered);
+            int playerCount = players.Count;
+            int maxPlayers = cfg.MaxPlayers;
+            SendToAll(Proto.P.ServerStats, NetDeliveryMethod.ReliableOrdered, delegate(NetOutgoingMessage msg)
+            {
+                msg.Write(playerCount);
+                msg.Write(maxPlayers);
+                msg.Write(roomCount);
+                msg.Write(vehicleCount);
+                msg.Write(tickMs);
+                msg.Write(uptime);
+            });
         }
 
         void SendWorldTimes()
         {
             foreach (RoomRec room in rooms.Values)
             {
-                NetOutgoingMessage msg = NewMessage(Proto.P.UpdateWorldTime);
-                msg.Write(room.WorldTime);
-                BroadcastRoom(room.Id, msg, NetDeliveryMethod.ReliableOrdered, -1);
+                double time = room.WorldTime;
+                int roomId = room.Id;
+                SendToRoom(roomId, -1, Proto.P.UpdateWorldTime, NetDeliveryMethod.ReliableOrdered,
+                    delegate(NetOutgoingMessage msg) { msg.Write(time); });
             }
         }
 
@@ -1546,7 +1565,7 @@ namespace NewWorldLan
             lock (gate)
             {
                 if (player.RoomId < 0) return;
-                BroadcastRoom(player.RoomId, PacketFromBytes((Proto.P)type, payload), method, player.Id);
+                SendBytesToRoom(player.RoomId, player.Id, type, payload, method);
             }
         }
 
@@ -1556,17 +1575,6 @@ namespace NewWorldLan
             {
                 NetOutgoingMessage msg = peer.CreateMessage();
                 msg.Write((byte)type);
-                return msg;
-            }
-        }
-
-        NetOutgoingMessage PacketFromBytes(Proto.P type, byte[] payload)
-        {
-            lock (gate)
-            {
-                NetOutgoingMessage msg = peer.CreateMessage();
-                msg.Write((byte)type);
-                msg.Write(payload, 0, payload.Length);
                 return msg;
             }
         }
@@ -1599,48 +1607,58 @@ namespace NewWorldLan
             lock (gate) { peer.SendMessage(msg, connection, method); }
         }
 
-        // Lidgren refuses to hand the same outgoing message to two separate
-        // SendMessage calls ("This message has already been sent!"), so a broadcast
-        // has to go out as one call with a recipient list.
-        void SendMany(NetOutgoingMessage msg, List<NetConnection> recipients, NetDeliveryMethod method)
-        {
-            if (recipients == null || recipients.Count == 0) return;
-            lock (gate)
-            {
-                if (recipients.Count == 1) peer.SendMessage(msg, recipients[0], method);
-                else peer.SendMessage(msg, recipients, method, 0);
-            }
-        }
+        // Lidgren refuses to hand one outgoing message to two SendMessage calls
+        // ("This message has already been sent!"), so every recipient gets its own
+        // message. Bodies are a handful of fields; one serialisation per player per
+        // packet is nothing next to the network cost.
+        delegate void MessageBody(NetOutgoingMessage msg);
 
-        void BroadcastAll(NetOutgoingMessage msg, NetDeliveryMethod method)
+        void SendToAll(Proto.P type, NetDeliveryMethod method, MessageBody body)
         {
-            // Iterate our own table: peer.Connections is owned by the network thread
-            // and may be modified while we are sending.
             lock (gate)
             {
-                List<NetConnection> recipients = new List<NetConnection>();
                 foreach (PlayerRec p in players.Values)
                 {
-                    if (Sendable(p.Connection)) recipients.Add(p.Connection);
-                }
-                SendMany(msg, recipients, method);
-            }
-        }
-
-        void BroadcastRoom(int roomId, NetOutgoingMessage msg, NetDeliveryMethod method, int exceptPlayerId)
-        {
-            lock (gate)
-            {
-                List<NetConnection> recipients = new List<NetConnection>();
-                foreach (PlayerRec p in players.Values)
-                {
-                    if (p.RoomId != roomId) continue;
-                    if (p.Id == exceptPlayerId) continue;
                     if (!Sendable(p.Connection)) continue;
-                    recipients.Add(p.Connection);
+                    Deliver(p.Connection, type, method, body);
                 }
-                SendMany(msg, recipients, method);
             }
+        }
+
+        void SendToRoom(int roomId, int exceptPlayerId, Proto.P type, NetDeliveryMethod method, MessageBody body)
+        {
+            lock (gate)
+            {
+                foreach (PlayerRec p in players.Values)
+                {
+                    if (p.RoomId != roomId || p.Id == exceptPlayerId) continue;
+                    if (!Sendable(p.Connection)) continue;
+                    Deliver(p.Connection, type, method, body);
+                }
+            }
+        }
+
+        // Raw relays already arrive serialised: copy the bytes per recipient.
+        void SendBytesToRoom(int roomId, int exceptPlayerId, byte type, byte[] payload, NetDeliveryMethod method)
+        {
+            lock (gate)
+            {
+                foreach (PlayerRec p in players.Values)
+                {
+                    if (p.RoomId != roomId || p.Id == exceptPlayerId) continue;
+                    if (!Sendable(p.Connection)) continue;
+                    SendRaw(p.Connection, type, payload, method);
+                }
+            }
+        }
+
+        void Deliver(NetConnection connection, Proto.P type, NetDeliveryMethod method, MessageBody body)
+        {
+            NetOutgoingMessage msg = peer.CreateMessage();
+            msg.Write((byte)type);
+            body(msg);
+            try { peer.SendMessage(msg, connection, method); }
+            catch (Exception e) { Log.Warn("send failed to " + connection.RemoteEndPoint + ": " + e.Message); }
         }
 
         static readonly Random Rng = new Random();
