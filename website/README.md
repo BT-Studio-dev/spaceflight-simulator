@@ -10,7 +10,14 @@ From this directory:
 python3 -m http.server 4173 --bind 0.0.0.0
 ```
 
-Then open `http://localhost:4173`. There is no build step or package installation.
+Then open `http://localhost:4173` for a source preview without a build step. For a production build (including Vercel), run:
+
+```sh
+npm ci
+npm run build
+```
+
+Vite writes the deployable site to `dist/`.
 
 ## Accuracy note
 
