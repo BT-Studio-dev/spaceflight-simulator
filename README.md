@@ -37,6 +37,12 @@ Headline facts: the published APK carries **only `armeabi-v7a` (32-bit)** native
 
 ---
 
+## Linux installer (experimental / Wine)
+
+Linux users can try the Windows x64 package through Wine using the [experimental Linux installer](linux/README.md). It is **not a native Linux build**, does not install system packages or Wine automatically, and has not been verified on a real Linux/Wine setup. The installer launches the game directly; the Windows-only booster and LAN server are not native Linux programs. Back up saves before testing.
+
+---
+
 ## Key Features & Fixes
 
 ### 1. Crisp Blur-Free UI Cards (`TranslucentImage` / `ProgressiveBlur` Optimization)
