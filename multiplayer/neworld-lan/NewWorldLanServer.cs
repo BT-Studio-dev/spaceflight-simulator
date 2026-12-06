@@ -370,6 +370,10 @@ namespace NewWorldLan
             npc.Port = cfg.Port;
             npc.MaximumConnections = Math.Max(16, cfg.MaxPlayers + 8);
             npc.ConnectionTimeout = 15f;
+            // Lidgren pings once a second by default, so a freshly joined client can sit
+            // on a stale round-trip time (the 'ping' column) for seconds. 4 pings/s keeps
+            // that number tracking reality, and every player line below reports it.
+            npc.PingInterval = 0.25f;
             // Rocket state bursts are big (a launch can fragment into dozens of
             // packets); the 128 KB defaults fill up and start dropping.
             npc.SendBufferSize = 512 * 1024;
@@ -451,18 +455,34 @@ namespace NewWorldLan
             }
         }
 
+        // Real elapsed time between ticks. Thread.Sleep(50) actually sleeps 50-65 ms on
+        // Windows, so adding a hard-coded 0.05 s made the shared clock run slow against
+        // wall time; players interpolate against that clock, so the mismatch reads as lag
+        // that grows during a session.
+        double lastTickAt;
+
         void TickLoop()
         {
+            lastTickAt = Now();
             while (running)
             {
                 try
                 {
                     double now = Now();
+                    double delta = now - lastTickAt;
+                    if (delta < 0.045)
+                    {
+                        // 20 ticks per second, paced by the clock instead of sleeping 50 ms.
+                        Thread.Sleep(1);
+                        continue;
+                    }
+                    if (delta > 0.25) delta = 0.25;   // after a stall, do not fast-forward the world
+                    lastTickAt = now;
                     lock (gate)
                     {
                         foreach (RoomRec room in rooms.Values)
                         {
-                            room.WorldTime += 0.05;   // 20 ticks per second
+                            room.WorldTime += delta;
                         }
 
                         FlushPendingJoins();
@@ -483,7 +503,7 @@ namespace NewWorldLan
                     }
                 }
                 catch (Exception e) { Log.Error("tick failed: " + e); }
-                Thread.Sleep(50);
+                Thread.Sleep(1);
             }
         }
 
@@ -1589,8 +1609,10 @@ namespace NewWorldLan
             foreach (PlayerRec p in players.Values)
             {
                 sb.Append(p.Name).Append('#').Append(p.Id).Append('/').Append(p.RoomId)
-                  .Append('/').Append(p.Connection == null ? "null" : p.Connection.Status.ToString())
-                  .Append(' ');
+                  .Append('/').Append(p.Connection == null ? "null" : p.Connection.Status.ToString());
+                if (p.Connection != null && p.Connection.Status == NetConnectionStatus.Connected)
+                    sb.Append("/").Append(PingMsOf(p)).Append("ms");
+                sb.Append(' ');
             }
             return sb.ToString();
         }
@@ -1605,7 +1627,10 @@ namespace NewWorldLan
             int playerCount = players.Count;
             int maxPlayers = cfg.MaxPlayers;
             if (cfg.Verbose) Log.Debug("stats: " + playerCount + " recipient(s): " + DescribePlayers());
-            SendToAll(Proto.P.ServerStats, NetDeliveryMethod.ReliableOrdered, delegate(NetOutgoingMessage msg)
+            // A newer sample supersedes the old one, so ordering buys nothing here and a
+            // lost reliable packet would block the next samples behind a retransmit - the
+            // 'ping spike' people report after a single dropped UDP packet.
+            SendToAll(Proto.P.ServerStats, NetDeliveryMethod.Unreliable, delegate(NetOutgoingMessage msg)
             {
                 msg.Write(playerCount);
                 msg.Write(maxPlayers);
@@ -1622,7 +1647,7 @@ namespace NewWorldLan
             {
                 double time = room.WorldTime;
                 int roomId = room.Id;
-                SendToRoom(roomId, -1, Proto.P.UpdateWorldTime, NetDeliveryMethod.ReliableOrdered,
+                SendToRoom(roomId, -1, Proto.P.UpdateWorldTime, NetDeliveryMethod.Unreliable,
                     delegate(NetOutgoingMessage msg) { msg.Write(time); });
             }
         }

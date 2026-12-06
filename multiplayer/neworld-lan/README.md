@@ -107,6 +107,32 @@ spaces around `=`, or the server was not restarted).
   was the other source of stutter.
 * Keep `verbose=false` while playing. `--verbose` logs every packet and is for
   diagnosing, not for play.
+* **The tick clock no longer drifts.** The loop used to sleep a hard 50 ms while
+  adding a hard 0.05 s to the shared world time. Windows actually sleeps 50-65 ms,
+  so the world clock ran slow against wall time for the length of a session, and
+  clients interpolating against it read that as growing lag. It is now paced by the
+  Stopwatch and advances by the *measured* elapsed time (clamped at 0.25 s so a
+  stall never fast-forwards everyone).
+* **Clock and stats packets are Unreliable.** `UpdateWorldTime` and `ServerStats`
+  are snapshots: a newer one replaces the old, so ordering buys nothing. Sent as
+  ReliableOrdered, a single lost UDP packet made the next samples wait behind a
+  retransmit - the "ping spike" with 1 or 2 players where nothing else is moving.
+* **Ping is measured 4x/s and printed.** The peer pings every 250 ms instead of 1 s,
+  and each player in the log now reads `Name#id/room/Connected/2ms`. If that number
+  is 1-3 ms while the in-game indicator shows hundreds, the indicator is a display
+  artefact, not the link.
+
+### Reading the ping number
+
+| Where | What it is |
+| :--- | :--- |
+| server log, `DescribePlayers()` / MODERATION ping column | Lidgren `AverageRoundtripTime` for that connection - the measured value |
+| in-game server list / player list | the client's own estimate; it is stale for the first second after connecting and only refreshes on its own ping interval |
+| `ping <host>` in Windows | ICMP; not used by the game - only useful to prove the LAN itself is fine |
+
+If the server prints 1-3 ms and the game feels laggy, the cost is simulation and
+rendering (part count), not the network; if it prints 40+ ms over a LAN cable, a
+switch or Wi-Fi power saving is in the path.
 
 ## Rooms, owners and admins
 
