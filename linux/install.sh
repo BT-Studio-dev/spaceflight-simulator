@@ -95,13 +95,34 @@ with zipfile.ZipFile(archive) as zf:
     zf.extractall(destination)
 PY
 
-if [[ ! -f "$EXTRACT_DIR/Spaceflight Simulator.exe" || ! -d "$EXTRACT_DIR/Spaceflight Simulator_Data" || ! -f "$EXTRACT_DIR/UnityPlayer.dll" ]]; then
-  echo "This ZIP does not look like the expected Windows x64 game package." >&2
-  echo "Expected Spaceflight Simulator.exe, Spaceflight Simulator_Data/, and UnityPlayer.dll at the ZIP root." >&2
-  exit 1
-fi
+GAME_ROOT="$(python3 - "$EXTRACT_DIR" <<'PY'
+import pathlib
+import sys
 
-mv "$EXTRACT_DIR" "$INSTALL_DIR"
+base = pathlib.Path(sys.argv[1])
+required_files = ("Spaceflight Simulator.exe", "UnityPlayer.dll")
+required_dirs = ("Spaceflight Simulator_Data",)
+candidates = []
+for executable in base.rglob("Spaceflight Simulator.exe"):
+    root = executable.parent
+    if all((root / name).is_file() for name in required_files) and all(
+        (root / name).is_dir() for name in required_dirs
+    ):
+        candidates.append(root)
+if len(candidates) != 1:
+    raise SystemExit(
+        "Could not identify exactly one Windows x64 game folder in the ZIP. "
+        "Expected Spaceflight Simulator.exe, Spaceflight Simulator_Data/, and "
+        "UnityPlayer.dll together in one folder."
+    )
+print(candidates[0])
+PY
+)" || {
+  echo "This ZIP does not look like the expected Windows x64 game package." >&2
+  exit 1
+}
+
+mv "$GAME_ROOT" "$INSTALL_DIR"
 cat > "$INSTALL_DIR/launch.sh" <<'LAUNCHER'
 #!/usr/bin/env bash
 set -euo pipefail

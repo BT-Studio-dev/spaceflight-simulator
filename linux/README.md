@@ -11,6 +11,8 @@ This installs the **Windows x64** experimental Spaceflight Simulator 1.6.00.16 c
 
 The installer does not use `sudo`, install Wine, or modify system packages. Install Wine using your distribution's official instructions first. On Debian/Ubuntu-based systems, package availability can vary by release and architecture; verify that the `wine` or `wine64` command is available with `command -v wine || command -v wine64`.
 
+The release ZIP contains a named outer folder (`Spaceflight Simulator 1.6.00.16 (Win7 x64)`). The installer detects the game files inside that folder automatically; you do not need to extract or rearrange the ZIP yourself.
+
 ## Install
 
 From the repository's `linux` directory:
