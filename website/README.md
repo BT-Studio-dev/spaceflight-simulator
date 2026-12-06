@@ -1,6 +1,6 @@
 # Orbital — SFS community flight deck
 
-A responsive, static community-project landing page. The visual direction takes broad inspiration from polished space-game landing pages; the branding, copy, and generated launch artwork are original and do not represent Team Curiosity or an official SFS release. Includes a persistent optional warm “Night light” toggle.
+A responsive, static community-project landing page. The visual direction takes broad inspiration from polished space-game landing pages; the branding, copy, and original 2D vector launch art are not Team Curiosity assets and do not represent an official SFS release. Includes a persistent optional warm “Night light” toggle and responsive, readable text sizing.
 
 ## Run locally
 

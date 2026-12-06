@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="800" y1="0" x2="800" y2="900" gradientUnits="userSpaceOnUse"><stop stop-color="#050914"/><stop offset=".58" stop-color="#0b1830"/><stop offset="1" stop-color="#16385c"/></linearGradient>
+    <linearGradient id="world" x1="980" y1="650" x2="1030" y2="900" gradientUnits="userSpaceOnUse"><stop stop-color="#285d87"/><stop offset=".2" stop-color="#142d4b"/><stop offset="1" stop-color="#091321"/></linearGradient>
+    <linearGradient id="rocket" x1="1112" y1="270" x2="1170" y2="650" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset=".65" stop-color="#e0e8e9"/><stop offset="1" stop-color="#8d9da7"/></linearGradient>
+    <linearGradient id="exhaust" x1="1140" y1="630" x2="1140" y2="730" gradientUnits="userSpaceOnUse"><stop stop-color="#fff4c2"/><stop offset=".35" stop-color="#ffb14d"/><stop offset="1" stop-color="#ff754d" stop-opacity="0"/></linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(0 300 -430 0 1120 610)" gradientUnits="userSpaceOnUse"><stop stop-color="#58b7e9" stop-opacity=".3"/><stop offset="1" stop-color="#58b7e9" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1600v900H0z"/>
+  <g fill="#d5e8f8">
+    <circle cx="117" cy="111" r="1.5"/><circle cx="230" cy="255" r="1"/><circle cx="332" cy="81" r="1.4"/><circle cx="470" cy="177" r="1"/><circle cx="590" cy="86" r="1.2"/><circle cx="716" cy="209" r="1.1"/><circle cx="839" cy="98" r="1.3"/><circle cx="966" cy="190" r="1"/><circle cx="1260" cy="91" r="1.2"/><circle cx="1451" cy="151" r="1.5"/><circle cx="1516" cy="279" r="1"/><circle cx="1350" cy="319" r="1.2"/><circle cx="126" cy="384" r="1"/><circle cx="385" cy="332" r="1.2"/><circle cx="576" cy="416" r="1"/><circle cx="779" cy="354" r="1.4"/><circle cx="956" cy="436" r="1"/><circle cx="1480" cy="467" r="1.4"/><circle cx="1392" cy="552" r="1"/><circle cx="280" cy="535" r="1.2"/><circle cx="694" cy="529" r="1"/><circle cx="89" cy="614" r="1.1"/>
+  </g>
+  <g fill="#9ccbe6" opacity=".72"><circle cx="187" cy="170" r="2.5"/><circle cx="546" cy="286" r="2"/><circle cx="1034" cy="131" r="2.5"/><circle cx="1427" cy="383" r="2"/><circle cx="832" cy="470" r="2.2"/><circle cx="342" cy="448" r="1.8"/></g>
+  <g opacity=".24" stroke="#7cbde2"><path d="M0 585h1600" stroke-dasharray="3 13"/><path d="M0 623h1600" stroke-dasharray="1 18"/><path d="M800 0v640" stroke-dasharray="2 18"/><path d="M1040 0v640" stroke-dasharray="1 20"/></g>
+  <ellipse cx="1118" cy="629" rx="440" ry="300" fill="url(#glow)"/>
+  <path d="M0 721c230-63 451-59 663-22 224 39 408 30 605-32 123-39 229-54 332-42v275H0V721Z" fill="url(#world)"/>
+  <path d="M0 721c230-63 451-59 663-22 224 39 408 30 605-32 123-39 229-54 332-42" stroke="#6ec6f0" stroke-opacity=".8" stroke-width="4"/>
+  <path d="M0 731c222-61 443-54 657-17 222 38 406 29 606-34 120-38 230-55 337-43" stroke="#b7e7ff" stroke-opacity=".3" stroke-width="12"/>
+  <g opacity=".55" fill="#091729"><path d="m0 760 100-16 59 18 93-35 79 20 79-27 111 28 89-12 57 25v139H0V760Z"/><path d="m1080 722 98 27 87-18 70 28 112-37 85 13 68-16v171h-520v-168Z"/></g>
+  <g transform="translate(1140 0)">
+    <path d="M-12 620c4 25 8 51 12 88 4-37 8-63 12-88h-24Z" fill="url(#exhaust)"/>
+    <path d="M-8 620c2 15 5 30 8 49 3-19 6-34 8-49H-8Z" fill="#fff6ce"/>
+    <path d="M-24 359c2-60 8-100 24-141 16 41 22 81 24 141v260h-48V359Z" fill="url(#rocket)" stroke="#fff" stroke-opacity=".7" stroke-width="2"/>
+    <path d="M0 218c10 29 17 65 20 104h-40c3-39 10-75 20-104Z" fill="#fff"/>
+    <path d="M-23 435h46v63h-46z" fill="#17283a"/>
+    <path d="M-18 442h36v43h-36z" fill="#74cae8"/>
+    <path d="M-17 454h34" stroke="#c5efff" stroke-width="2"/>
+    <path d="M-24 521h48v15h-48z" fill="#e2805f"/>
+    <path d="M-25 571h50" stroke="#83939e" stroke-width="3"/>
+    <path d="M-24 584h48" stroke="#83939e" stroke-width="3"/>
+    <path d="M-25 606h50v17h-50z" fill="#aab9bf"/>
+    <path d="M-24 587-57 632v34l33-17v-62Zm48 0 33 45v34l-33-17v-62Z" fill="#c3ced0" stroke="#eef5f5" stroke-opacity=".6" stroke-width="2"/>
+    <path d="M-57 650h33v16l-33 17v-33Zm81 0h33v33l-33-17v-16Z" fill="#e58661"/>
+  </g>
+  <g stroke="#92d9fa" stroke-opacity=".5" fill="none"><circle cx="1140" cy="418" r="137" stroke-dasharray="2 8"/><path d="M1140 251v26m0 283v26m-167-168h26m283 0h26"/><path d="M930 440h42m336 0h43" stroke-dasharray="2 7"/></g>
+  <g fill="#d8e9f4" font-family="monospace" font-size="10" letter-spacing="1"><text x="1320" y="326">SFS / 2D FLIGHT</text><text x="1320" y="342" fill="#78c8ed">ALT 004.2 KM</text><text x="1320" y="358">VEL 001.8 KM/S</text><text x="104" y="682">MISSION 01 / ASCENT</text></g>
+  <g stroke="#d5e8f8" stroke-opacity=".5"><path d="M1308 323h-19m19 19h-9m9 19h-15"/><path d="M104 696v-16m0 16h28"/></g>
+</svg>
