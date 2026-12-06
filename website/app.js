@@ -20,6 +20,31 @@ if (menuButton && navigation) {
 }
 
 const revealTargets = document.querySelectorAll('.vision-point, .showcase-card, .platform-row, .faq-list details');
+const nightLightButton = document.querySelector('.night-toggle');
+const nightLightKey = 'orbital-night-light';
+let nightLightEnabled = false;
+try {
+  nightLightEnabled = window.localStorage.getItem(nightLightKey) === 'on';
+} catch (_) {
+  // Storage may be unavailable in private or restricted browsing contexts.
+}
+
+const applyNightLight = (enabled) => {
+  nightLightEnabled = enabled;
+  document.documentElement.dataset.nightLight = enabled ? 'on' : 'off';
+  if (!nightLightButton) return;
+  nightLightButton.setAttribute('aria-pressed', String(enabled));
+  nightLightButton.setAttribute('aria-label', enabled ? 'Turn warm night light off' : 'Enable warm night light');
+  try {
+    window.localStorage.setItem(nightLightKey, enabled ? 'on' : 'off');
+  } catch (_) {
+    // The preference still works for this page view.
+  }
+};
+
+applyNightLight(nightLightEnabled);
+nightLightButton?.addEventListener('click', () => applyNightLight(!nightLightEnabled));
+
 if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
   document.documentElement.classList.add('js');
   const observer = new IntersectionObserver((entries, instance) => {
