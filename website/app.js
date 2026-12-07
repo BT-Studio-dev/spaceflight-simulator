@@ -19,6 +19,43 @@ if (menuButton && navigation) {
   });
 }
 
+const themeSelect = document.querySelector('#theme-select');
+const themeKey = 'orbital-theme';
+const colorSchemeQuery = window.matchMedia('(prefers-color-scheme: light)');
+let themePreference = 'system';
+try {
+  const savedTheme = window.localStorage.getItem(themeKey);
+  if (['system', 'light', 'dark', 'oled'].includes(savedTheme)) themePreference = savedTheme;
+} catch (_) {
+  // Theme selection remains available for this page view when storage is blocked.
+}
+
+const applyTheme = (preference, persist = false) => {
+  themePreference = preference;
+  const effectiveTheme = preference === 'system'
+    ? (colorSchemeQuery.matches ? 'light' : 'dark')
+    : preference;
+  document.documentElement.dataset.theme = preference;
+  document.documentElement.dataset.colorScheme = effectiveTheme;
+  document.documentElement.style.colorScheme = effectiveTheme === 'light' ? 'light' : 'dark';
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  if (themeColor) themeColor.content = effectiveTheme === 'light' ? '#f5f7fb' : '#000000';
+  if (themeSelect) themeSelect.value = preference;
+  if (persist) {
+    try {
+      window.localStorage.setItem(themeKey, preference);
+    } catch (_) {
+      // The preference still works for this page view.
+    }
+  }
+};
+
+applyTheme(themePreference);
+themeSelect?.addEventListener('change', () => applyTheme(themeSelect.value, true));
+colorSchemeQuery.addEventListener?.('change', () => {
+  if (themePreference === 'system') applyTheme('system');
+});
+
 const revealTargets = document.querySelectorAll('.vision-point, .showcase-card, .platform-row, .faq-list details');
 const nightLightButton = document.querySelector('.night-toggle');
 const nightLightKey = 'orbital-night-light';

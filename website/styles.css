@@ -21,3 +21,40 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}.nav>a
 @media(max-width:680px){.vision-points{gap:10px}.vision-point{min-height:0;padding:19px 16px}.vision-point h3{margin-top:0}.platform-list{gap:8px}.platform-row{padding:12px}.faq-list{gap:8px}.faq-list summary{padding:17px 36px 17px 15px}.faq-list details p{padding:0 15px 16px}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.vision-point,.showcase-card,.platform-row,.faq-list details{background:rgba(16,29,44,.95)}}
 .showcase-grid>a.showcase-card,.platform-list>a.platform-row{color:inherit;text-decoration:none;cursor:pointer}.showcase-grid>a.showcase-card:active,.platform-list>a.platform-row:active{transform:translateY(-1px)}.showcase-grid>a.showcase-card:focus-visible,.platform-list>a.platform-row:focus-visible{outline:2px solid #9cddff;outline-offset:3px}
+
+/* Accessible appearance selector, including a true OLED-black surface mode. */
+.nav .theme-picker{display:flex;align-items:center;gap:7px;color:#c6d3dc;font:8px 'DM Mono',monospace;letter-spacing:.35px;white-space:nowrap}
+.theme-select{max-width:150px;padding:8px 24px 8px 9px;border:1px solid rgba(225,239,248,.19);border-radius:2px;background:#0b121c;color:#eef5fa;font:inherit;cursor:pointer}
+.theme-select:focus-visible{outline:2px solid #9cddff;outline-offset:3px}
+@media(max-width:680px){.nav .theme-picker{width:100%;justify-content:space-between;padding:13px 0;border-bottom:1px solid rgba(220,236,247,.09)}.theme-select{max-width:none;min-width:155px}.nav .night-toggle{width:100%}}
+html[data-color-scheme="light"] body{background:#f5f7fb;color:#172638}
+html[data-color-scheme="light"] .vision,html[data-color-scheme="light"] .faq{background:#f5f7fb}
+html[data-color-scheme="light"] .showcase{background:linear-gradient(180deg,#edf3f8,#e7eef4 65%,#edf3f8)}
+html[data-color-scheme="light"] .platforms{background:#e8eff5}
+html[data-color-scheme="light"] .footer{background:#f5f7fb;border-color:rgba(29,55,73,.15);color:#526473}
+html[data-color-scheme="light"] .footer .brand{color:#172638}
+html[data-color-scheme="light"] .section-label{color:#566a79}
+html[data-color-scheme="light"] .section-label span{color:#167ba9}
+html[data-color-scheme="light"] .section-label i{background:#58aaca}
+html[data-color-scheme="light"] .vision-heading>p,html[data-color-scheme="light"] .showcase-heading>p,html[data-color-scheme="light"] .vision-point p,html[data-color-scheme="light"] .showcase-copy p,html[data-color-scheme="light"] .faq-list details p,html[data-color-scheme="light"] .platforms-content>div:first-child>p,html[data-color-scheme="light"] .faq-intro>p{color:#526575}
+html[data-color-scheme="light"] .vision-points{border-color:rgba(33,67,88,.18)}
+html[data-color-scheme="light"] .vision-point,html[data-color-scheme="light"] .showcase-card,html[data-color-scheme="light"] .platform-row,html[data-color-scheme="light"] .faq-list details{color:#172638;border-color:rgba(47,78,99,.2);background:linear-gradient(145deg,rgba(255,255,255,.93),rgba(232,240,246,.88));box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 8px 24px rgba(35,65,85,.08)}
+html[data-color-scheme="light"] .showcase-copy{background:linear-gradient(145deg,rgba(255,255,255,.45),rgba(235,243,248,.9))}
+html[data-color-scheme="light"] .showcase-card:hover,html[data-color-scheme="light"] .vision-point:hover,html[data-color-scheme="light"] .faq-list details:hover{border-color:rgba(30,126,165,.42);box-shadow:0 12px 28px rgba(35,91,120,.12)}
+html[data-color-scheme="light"] .copy-top{color:#526575}
+html[data-color-scheme="light"] .card-link{color:#155e80;border-color:rgba(21,94,128,.35)}
+html[data-color-scheme="light"] .platform-list{border-color:rgba(33,67,88,.18)}
+html[data-color-scheme="light"] .platform-row{border-bottom-color:rgba(33,67,88,.18)}
+html[data-color-scheme="light"] .platform-icon{border-color:rgba(21,115,154,.38);color:#126f98}
+html[data-color-scheme="light"] .status-link{color:#155e80}
+html[data-color-scheme="light"] .faq-list details[open]{background:#e8f0f6}
+html[data-color-scheme="light"] .nav .theme-picker{color:#d9e3ea}
+html[data-color-scheme="light"] .theme-select{background:#101a26;color:#f4f7fa}
+html[data-color-scheme="oled"] body,html[data-color-scheme="oled"] .vision,html[data-color-scheme="oled"] .showcase,html[data-color-scheme="oled"] .platforms,html[data-color-scheme="oled"] .faq,html[data-color-scheme="oled"] .final-cta,html[data-color-scheme="oled"] .footer{background:#000}
+html[data-color-scheme="oled"] .showcase,html[data-color-scheme="oled"] .final-cta{background:#000}
+html[data-color-scheme="oled"] .platforms-backdrop{opacity:.13}
+html[data-color-scheme="oled"] .vision-point,html[data-color-scheme="oled"] .showcase-card,html[data-color-scheme="oled"] .platform-row,html[data-color-scheme="oled"] .faq-list details{background:#050505;border-color:rgba(210,230,245,.17);box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 8px 25px rgba(0,0,0,.45)}
+html[data-color-scheme="oled"] .showcase-copy{background:#030303}
+html[data-color-scheme="oled"] .showcase-card:hover,html[data-color-scheme="oled"] .vision-point:hover,html[data-color-scheme="oled"] .faq-list details:hover{border-color:rgba(147,218,248,.38)}
+html[data-color-scheme="oled"] .footer{border-color:rgba(220,236,247,.12)}
+html[data-color-scheme="oled"] .theme-select{background:#000;color:#f4f7fa;border-color:rgba(225,239,248,.25)}
