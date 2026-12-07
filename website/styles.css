@@ -58,3 +58,14 @@ html[data-color-scheme="oled"] .showcase-copy{background:linear-gradient(145deg,
 html[data-color-scheme="oled"] .showcase-card:hover,html[data-color-scheme="oled"] .vision-point:hover,html[data-color-scheme="oled"] .faq-list details:hover{border-color:rgba(147,218,248,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 10px 28px rgba(33,99,130,.12)}
 html[data-color-scheme="oled"] .footer{border-color:rgba(220,236,247,.12)}
 html[data-color-scheme="oled"] .theme-select{background:#000;color:#f4f7fa;border-color:rgba(225,239,248,.25)}
+
+/* Consistent glass finish across every card in Dark, Light, and OLED themes. */
+html[data-color-scheme="dark"]{--glass-sheen:rgba(205,235,250,.075)}
+html[data-color-scheme="light"]{--glass-sheen:rgba(255,255,255,.62)}
+html[data-color-scheme="oled"]{--glass-sheen:rgba(190,225,245,.055)}
+.vision-point,.showcase-card,.platform-row,.faq-list details{isolation:isolate;overflow:hidden}
+.vision-point::before,.platform-row::before,.faq-list details::before,.showcase-copy::before{content:"";position:absolute;z-index:0;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(135deg,var(--glass-sheen),transparent 44%,rgba(255,255,255,.012) 78%,transparent)}
+.vision-point>*,.platform-row>*,.faq-list details>*,.showcase-copy>*{position:relative;z-index:1}
+.showcase-copy{position:relative;isolation:isolate;overflow:hidden}
+html[data-color-scheme="light"] .vision-point::before,html[data-color-scheme="light"] .platform-row::before,html[data-color-scheme="light"] .faq-list details::before,html[data-color-scheme="light"] .showcase-copy::before{background:linear-gradient(135deg,rgba(255,255,255,.75),transparent 48%,rgba(255,255,255,.12))}
+html[data-color-scheme="oled"] .vision-point::before,html[data-color-scheme="oled"] .platform-row::before,html[data-color-scheme="oled"] .faq-list details::before,html[data-color-scheme="oled"] .showcase-copy::before{background:linear-gradient(135deg,rgba(190,225,245,.055),transparent 42%,rgba(255,255,255,.008))}
