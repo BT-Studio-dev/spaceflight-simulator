@@ -69,3 +69,18 @@ html[data-color-scheme="oled"]{--glass-sheen:rgba(190,225,245,.055)}
 .showcase-copy{position:relative;isolation:isolate;overflow:hidden}
 html[data-color-scheme="light"] .vision-point::before,html[data-color-scheme="light"] .platform-row::before,html[data-color-scheme="light"] .faq-list details::before,html[data-color-scheme="light"] .showcase-copy::before{background:linear-gradient(135deg,rgba(255,255,255,.75),transparent 48%,rgba(255,255,255,.12))}
 html[data-color-scheme="oled"] .vision-point::before,html[data-color-scheme="oled"] .platform-row::before,html[data-color-scheme="oled"] .faq-list details::before,html[data-color-scheme="oled"] .showcase-copy::before{background:linear-gradient(135deg,rgba(190,225,245,.055),transparent 42%,rgba(255,255,255,.008))}
+
+/* Keep glass readable without stacking costly backdrop filters. */
+.vision-point,.showcase-card,.platform-row,.faq-list details{-webkit-backdrop-filter:blur(9px) saturate(118%);backdrop-filter:blur(9px) saturate(118%)}
+.showcase-copy{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+html[data-color-scheme="oled"] .vision-point,html[data-color-scheme="oled"] .showcase-card,html[data-color-scheme="oled"] .platform-row,html[data-color-scheme="oled"] .faq-list details{-webkit-backdrop-filter:blur(8px) saturate(112%);backdrop-filter:blur(8px) saturate(112%)}
+html[data-color-scheme="oled"] .showcase-copy{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+@media(max-width:680px),(hover:none) and (pointer:coarse){
+  .header{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .vision-point,.showcase-card,.platform-row,.faq-list details,.showcase-copy{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .art-rocket{animation:none;filter:none}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
